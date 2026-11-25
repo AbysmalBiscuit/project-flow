@@ -44,13 +44,10 @@ import { factoryMemoryReader } from "./factory-memories.ts";
 import { factoryPackagesReader } from "./factory-packages.ts";
 import { claimStart, runActions } from "./factory-run-actions.ts";
 import { runArtifactsReader } from "./factory-run-artifacts.ts";
-import {
-	checkpoint,
-	runDetailReader,
-	stagePath,
-} from "./factory-run-detail.ts";
+import { runDetailReader } from "./factory-run-detail.ts";
 import { runEventsReader } from "./factory-run-events.ts";
 import { runFilesReader } from "./factory-run-files.ts";
+import { checkpoint, stagePath } from "./factory-run-graph.ts";
 import { runHistoryReader } from "./factory-run-history.ts";
 import { type KnownPull, runPullReader } from "./factory-run-pulls.ts";
 import {
