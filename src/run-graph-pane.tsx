@@ -1,11 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
-import {
-	type FitViewOptions,
-	ReactFlow,
-	ReactFlowProvider,
-	type Viewport,
-} from "@xyflow/react";
+import { ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
 
 import type { RunGraph as Graph } from "./domain.ts";
@@ -19,26 +14,24 @@ import {
 	diagramStageScale,
 	layoutWorkflow,
 	runStageScale,
-	stageFrameId,
 	type StageScale,
 	type WorkflowLayout,
 } from "./graph-workflow.ts";
 import { panel } from "./panel-styles.ts";
+import { useOpeningFit } from "./run-graph-fit.ts";
 import { Legend } from "./run-graph-legend.tsx";
 import {
 	type DiagramCalls,
 	fitted,
 	flowOf,
-	laidBounds,
 	noCalls,
-	openingView,
 	paneId,
 	type RunState,
 	stageFocus,
 	textSize,
 } from "./run-graph-model.ts";
 import { edgeTypes, nodeTypes } from "./run-graph-nodes.tsx";
-import { liveStage, stageFacts } from "./run-stage.tsx";
+import { stageFacts } from "./run-stage.tsx";
 import { allStages } from "./run-subgraphs.ts";
 import { runGraphHelp, runGraphLabel } from "./run-terms.ts";
 import { floatPanelLabel } from "./terms.ts";
@@ -74,9 +67,6 @@ const paneStyles = stylex.create({
 		"--xy-background-color": colours.surfaceMuted,
 	},
 });
-
-/** The least zoom at which the opening view shows a whole frame. */
-const leastFrameZoom = 0.4;
 
 /** Lays out the graph again only when its stages, edges, open frames, direction or scale change. */
 function useLaidWorkflow(
@@ -176,38 +166,7 @@ export function GraphPane({
 			stagesFocus,
 		],
 	);
-	// The view opens on the live stage, or on the whole open frame that holds it.
-	// A frame too large to read in the pane gives way to its live stage.
-	const live = liveStage(graph)?.id;
-	const caller = live?.split("/").slice(0, -1).join("/") ?? "";
-	const liveFrame = laid?.frames.get(caller);
-	const bounds = useMemo(
-		() =>
-			run === null && laid !== undefined && laid.stages.size > 0
-				? laidBounds(laid)
-				: null,
-		[run, laid],
-	);
-	const fit = useCallback((): FitViewOptions | Viewport => {
-		const pane = document.getElementById(paneId);
-		if (bounds !== null && pane !== null) {
-			return openingView(bounds, {
-				width: pane.clientWidth,
-				height: pane.clientHeight,
-			});
-		}
-		const readable =
-			liveFrame !== undefined &&
-			pane !== null &&
-			liveFrame.width * leastFrameZoom <= pane.clientWidth &&
-			liveFrame.height * leastFrameZoom <= pane.clientHeight;
-		const shown = readable ? stageFrameId(caller) : live;
-		return {
-			maxZoom: 1,
-			padding: 0.2,
-			...(shown === undefined ? {} : { nodes: [{ id: shown }] }),
-		};
-	}, [bounds, live, liveFrame, caller]);
+	const { bounds, fit } = useOpeningFit(graph, laid, run === null);
 	const fitAll = useCallback(() => ({ padding: 0.1 }), []);
 	return (
 		<>
