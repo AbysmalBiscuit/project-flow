@@ -5,6 +5,7 @@ import { states } from "./run-graph-model.ts";
 import { nodeStyles } from "./run-graph-nodes.tsx";
 import { Outline, roleStrokeOf } from "./run-graph-outline.tsx";
 import { stageStroke } from "./run-stage.tsx";
+import { allStages } from "./run-subgraphs.ts";
 import {
 	runGraphLegendLabel,
 	runStageStateLabel,
@@ -25,21 +26,14 @@ export function Legend({
 	byRole: boolean;
 	opens: boolean;
 }) {
+	const stages = allStages(graph);
 	const shapes = [
 		...new Map(
-			graph.nodes.map((node) => [`${node.shape}\n${node.kind}`, node]),
+			stages.map((node) => [`${node.shape}\n${node.kind}`, node]),
 		).values(),
 	];
 	const framed = graph.nodes.some((node) => node.child !== undefined);
-	// A called graph draws its stages as tool stages.
-	const roles = [
-		...new Set(
-			graph.nodes.flatMap((node) => [
-				node.role,
-				...(node.child === undefined ? [] : [undefined]),
-			]),
-		),
-	];
+	const roles = [...new Set(stages.map((node) => node.role))];
 	return (
 		<LegendFrame id="run-graph-legend" label={runGraphLegendLabel.legend}>
 			{byRole ? (

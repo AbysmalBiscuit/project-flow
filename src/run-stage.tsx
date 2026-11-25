@@ -14,6 +14,7 @@ import {
 	agentToolLabel,
 	costLabel,
 	runStageStateLabel,
+	stageCopiesLabel,
 	stageRetriesLabel,
 	stageVisitsLabel,
 	usagePartSeparator,
@@ -26,7 +27,7 @@ import { clsx } from "./ui.ts";
  * A stage that calls a child graph holds the stages of that child graph.
  */
 export type StageFacts = {
-	stage: RunStage & Pick<RunGraphNode, "child">;
+	stage: RunStage & Pick<RunGraphNode, "child" | "copies">;
 	tool: string | null;
 	usage: TurnUsage | undefined;
 };
@@ -40,7 +41,11 @@ export function stageFacts(
 	const live = stage.state === "current";
 	const agent = live
 		? (agents.find((item) => item.stage === stage.id) ??
-			agents.find((item) => item.stage.split("/")[0] === stage.id))
+			agents.find(
+				(item) =>
+					item.stage.startsWith(`${stage.id}/`) ||
+					stage.copies?.includes(item.stage.split("/").at(-1) ?? "") === true,
+			))
 		: undefined;
 	return {
 		stage,
@@ -60,7 +65,7 @@ export function isRunAt(stage: RunStage): boolean {
 /** The stage where the run is now: the live stage of an open child graph, else the live top-level stage. */
 export function liveStage(graph: RunGraph): RunStage | undefined {
 	const node = graph.nodes.find(isRunAt);
-	return node?.child?.findLast(isRunAt) ?? node;
+	return node?.child === undefined ? node : (liveStage(node.child) ?? node);
 }
 
 export function stageTimeLabel(usage: TurnUsage): string {
@@ -200,7 +205,16 @@ export function StageCard({
 					</span>
 				)}
 			</span>
-			{tool === null ? null : (
+			{stage.copies === undefined ? null : (
+				<span
+					className={clsx(styles.tool)}
+					title={stage.copies.join(", ")}
+					data-stage-copies={stage.copies.join(" ")}
+				>
+					{stageCopiesLabel(stage.copies)}
+				</span>
+			)}
+			{tool === null || stage.copies !== undefined ? null : (
 				<span className={clsx(styles.tool)} data-stage-tool={tool}>
 					{agentToolLabel(tool)}
 				</span>

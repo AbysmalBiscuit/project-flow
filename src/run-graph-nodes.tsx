@@ -94,7 +94,7 @@ export const nodeStyles = stylex.create({
 		height: "100%",
 		borderWidth: measure.hairline,
 		borderStyle: "dashed",
-		borderColor: colours.groupLine,
+		borderColor: colours.lineStrong,
 		borderRadius: radius.md,
 		backgroundColor: colours.groupFill,
 	},

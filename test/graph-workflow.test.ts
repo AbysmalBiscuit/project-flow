@@ -23,6 +23,12 @@ const graph = (await Bun.file(
 	new URL("./fixtures/run-graph-report.json", import.meta.url),
 ).json()) as RunGraph;
 
+// The run graph that the API gives for a recorded run, with the child graph of its
+// `round` stage from the workflow source. Its stages loop back and fan out.
+const roundGraph = (await Bun.file(
+	new URL("./fixtures/run-round-graph-report.json", import.meta.url),
+).json()) as RunGraph;
+
 const textSize = (text: string) => ({ width: text.length * 7, height: 16 });
 
 const layout = (direction: GraphDirection, open: string[] = ["post_pr"]) =>
@@ -71,7 +77,7 @@ describe("workflow layout of the recorded run graph", () => {
 				"tripleoctagon",
 			]),
 		);
-		const child = graph.nodes.flatMap((node) => node.child ?? []);
+		const child = graph.nodes.flatMap((node) => node.child?.nodes ?? []);
 		expect([...stages.keys()].toSorted()).toEqual(
 			[...graph.nodes, ...child].map((stage) => stage.id).toSorted(),
 		);
@@ -123,7 +129,7 @@ describe("workflow layout of the recorded run graph", () => {
 		expect(edgeOf(edges, "fan", "verify")?.text).toBeUndefined();
 	});
 
-	test("frames the child graph stages of an open caller under the caller", async () => {
+	test("frames the child graph stages of an open caller beside the caller", async () => {
 		const { stages, frames, edges } = await layout("top-to-bottom");
 		const frame = frames.get("post_pr");
 		if (frame === undefined) {
@@ -134,11 +140,90 @@ describe("workflow layout of the recorded run graph", () => {
 		for (const id of ["post_pr/start", "post_pr/draft_pr", "post_pr/post_pr"]) {
 			const stage = rectOf(stages.get(id));
 			expect(inside(stage, frame)).toBe(true);
-			expect(stage.y).toBeGreaterThan(caller.y + caller.height);
+			expect(overlaps(stage, caller)).toBe(false);
 		}
-		expect(
-			onBorder(edgeOf(edges, "receive", "post_pr")?.points.at(-1), frame),
-		).toBe(true);
+		expect(edges.filter((edge) => edge.to === "post_pr")).toEqual([]);
+	});
+
+	test("routes each edge into an open caller to its start stage, and each edge out of it from its exit stage", async () => {
+		const { stages, edges } = await layout("top-to-bottom");
+		const entry = rectOf(stages.get("post_pr/start"));
+		const exit = rectOf(stages.get("post_pr/exit"));
+		const into = edges.filter((edge) => edge.to === "post_pr/start");
+		expect(into).toHaveLength(
+			graph.edges.filter((edge) => edge.to === "post_pr").length,
+		);
+		for (const edge of into) {
+			expect(onBorder(edge.points.at(-1), entry)).toBe(true);
+		}
+		const out = edgeOf(edges, "post_pr/exit", "exit");
+		expect(onBorder(out?.points[0], exit)).toBe(true);
+		expect(onBorder(out?.points.at(-1), rectOf(stages.get("exit")))).toBe(true);
+	});
+
+	test("routes no edge over the caller card of an open frame", async () => {
+		const { stages, edges } = await layout("top-to-bottom");
+		const caller = rectOf(stages.get("post_pr"));
+		const crossing = edges.filter((edge) =>
+			edge.points.some((to, index) => {
+				const from = edge.points[index - 1] ?? to;
+				return overlaps(caller, {
+					x: Math.min(from.x, to.x),
+					y: Math.min(from.y, to.y),
+					width: Math.abs(to.x - from.x),
+					height: Math.abs(to.y - from.y),
+				});
+			}),
+		);
+		expect(crossing).toEqual([]);
+	});
+
+	test("routes each edge of an open child graph between its stages inside the frame", async () => {
+		const { stages, frames, edges } = await layout("top-to-bottom");
+		const frame = frames.get("post_pr");
+		if (frame === undefined) {
+			throw new Error("the open caller has no frame");
+		}
+		for (const [from, to] of [
+			["start", "draft_pr"],
+			["draft_pr", "post_pr"],
+			["post_pr", "exit"],
+		]) {
+			const edge = edgeOf(edges, `post_pr/${from}`, `post_pr/${to}`);
+			expect(
+				onBorder(edge?.points[0], rectOf(stages.get(`post_pr/${from}`))),
+			).toBe(true);
+			expect(
+				onBorder(edge?.points.at(-1), rectOf(stages.get(`post_pr/${to}`))),
+			).toBe(true);
+			for (const point of edge?.points ?? []) {
+				expect(onBorder(point, frame)).toBe(true);
+			}
+		}
+	});
+
+	test("lays out a child graph that loops back and fans out, in both directions", async () => {
+		const child = roundGraph.nodes.find((node) => node.id === "round")?.child;
+		for (const direction of ["top-to-bottom", "left-to-right"] as const) {
+			const { stages, edges } = await layoutWorkflow(
+				elk,
+				roundGraph,
+				new Set(["round"]),
+				direction,
+				textSize,
+			);
+			expect(edges).toHaveLength(
+				roundGraph.edges.length + (child?.edges.length ?? 0),
+			);
+			for (const edge of edges) {
+				expect(onBorder(edge.points[0], rectOf(stages.get(edge.from)))).toBe(
+					true,
+				);
+				expect(onBorder(edge.points.at(-1), rectOf(stages.get(edge.to)))).toBe(
+					true,
+				);
+			}
+		}
 	});
 
 	test("draws a closed caller as one stage with no frame", async () => {

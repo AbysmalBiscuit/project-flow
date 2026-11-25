@@ -57,6 +57,32 @@ export function nodeAfter(
 	return parent === "" ? undefined : parent;
 }
 
+const noStages: ReadonlySet<string> = new Set();
+
+/** The running stages of a run after one event. A fan-out has one running stage for each live branch. */
+export function runningAfter(
+	running: ReadonlySet<string> | undefined,
+	event: string,
+	nodePath: string,
+): ReadonlySet<string> {
+	const before = running ?? noStages;
+	switch (event) {
+		case "workflow.started":
+			return noStages;
+		case "stage.started":
+			return new Set([...before, nodePath]);
+		case "stage.completed":
+		case "stage.failed":
+			return new Set(
+				[...before].filter(
+					(path) => path !== nodePath && !path.startsWith(`${nodePath}/`),
+				),
+			);
+		default:
+			return before;
+	}
+}
+
 function jsonOrNull(text: string): unknown {
 	try {
 		return JSON.parse(text);

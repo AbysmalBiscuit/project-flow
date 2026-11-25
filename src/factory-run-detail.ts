@@ -18,10 +18,18 @@ import {
 	Unreachable,
 } from "./factory-http.ts";
 import { isLive, type ReadRun, type StatusRows } from "./factory-run-rows.ts";
+import type { SourceRead } from "./factory-run-source.ts";
 import type { Fetch } from "./fetch.ts";
 import { resumableRunStatusKinds } from "./kinds.ts";
 import { lastAgentStage, stageVisits, startNodes } from "./run-agent-stage.ts";
+import {
+	completedPaths,
+	type RunPackage,
+	withChildGraphs,
+	withStates,
+} from "./run-subgraphs.ts";
 import { type RecordedTurn, runUsage } from "./run-usage.ts";
+import { parsedSource } from "./workflow-dot.ts";
 
 export type CheckpointRead = RunCheckpoint | "missing" | "not served";
 
@@ -221,7 +229,18 @@ function runGraph(
 							: "ahead",
 				visits: answer.visits[node.id] ?? 0,
 				retries: answer.node_retries[node.id] ?? 0,
-				...(calls ? { child: children.get(node.id) ?? [] } : {}),
+				...(calls
+					? {
+							child: {
+								nodes: (children.get(node.id) ?? []).map((stage) => ({
+									...stage,
+									shape: "box",
+									kind: startNodes.has(stage.label) ? "start" : "codergen",
+								})),
+								edges: [],
+							},
+						}
+					: {}),
 			};
 		}),
 		edges: graph.edges.map((edge) => ({
@@ -233,6 +252,37 @@ function runGraph(
 				: { condition: edge.attrs.condition }),
 		})),
 	};
+}
+
+/** What is live in a run: the path of each running stage, and of each stage that the run history holds as completed. */
+type LiveStages = { running: string[]; ended: ReadonlySet<string> };
+
+/**
+ * The graph of a run with its child graphs from the package that it loaded,
+ * and the path of each completed stage. With no package, or a package that
+ * lacks the graph of an open call, the checkpoint alone gives the child stages.
+ */
+function shownGraph(
+	graph: z.infer<typeof workflowGraph>,
+	answer: z.infer<typeof checkpoint>,
+	loaded: RunPackage | null,
+	live: LiveStages,
+): { graph: RunGraph; completed: string[] } {
+	const recorded = runGraph(graph, answer);
+	const progress = {
+		completed: answer.completed_nodes,
+		stack: (answer.stack ?? []).map((frame) => frame.node),
+		current: stagePath(answer),
+		failed: answer.status === "fail",
+		...live,
+	};
+	const paths = loaded === null ? null : completedPaths(loaded, progress);
+	return loaded === null || paths === null
+		? { graph: recorded, completed: answer.completed_nodes }
+		: {
+				graph: withStates(withChildGraphs(recorded, loaded), progress, paths),
+				completed: paths,
+			};
 }
 
 /** `GET /runs/{id}/turns`. Throws `NotServed` on 404 and `Unreachable` on a failed read. */
@@ -280,9 +330,59 @@ export function runDetailReader(deps: {
 	statusRowOf: (runId: string) => StatusRows<ReadRun>;
 	runs: () => FactoryRun[];
 	stages: ReadonlyMap<string, string>;
+	runningStages: ReadonlyMap<string, ReadonlySet<string>>;
+	completedStages: (runId: string) => string[];
+	source: (runId: string) => Promise<SourceRead>;
 	lastEvents: ReadonlyMap<string, RunEvent>;
 }) {
-	const { fetchImpl, signal, statusRowOf, runs, stages, lastEvents } = deps;
+	const {
+		fetchImpl,
+		signal,
+		statusRowOf,
+		runs,
+		stages,
+		runningStages,
+		completedStages,
+		source,
+		lastEvents,
+	} = deps;
+	/** A run keeps the package that it loaded, so the first good read stays. */
+	const packages = new Map<string, RunPackage>();
+	const packageOf = async (runId: string): Promise<RunPackage | null> => {
+		const known = packages.get(runId);
+		if (known !== undefined) {
+			return known;
+		}
+		const read = await source(runId);
+		if (typeof read === "string") {
+			return null;
+		}
+		try {
+			const loaded = { entry: read.entry, graphs: parsedSource(read) };
+			packages.set(runId, loaded);
+			return loaded;
+		} catch {
+			// A graph file that does not parse leaves the graph as the checkpoint records it.
+			return null;
+		}
+	};
+	const liveStages = async (runId: string): Promise<LiveStages> => {
+		const agents = (await runAgents(runId)) ?? [];
+		const { row } = statusRowOf(runId);
+		return row === undefined || !isLive(row.run.statusKind)
+			? { running: [], ended: new Set() }
+			: {
+					running: [
+						...new Set([
+							...(runningStages.get(runId) ?? []),
+							...agents
+								.filter((agent) => agent.turn === "running")
+								.map((agent) => agent.stage),
+						]),
+					],
+					ended: new Set(completedStages(runId)),
+				};
+	};
 	/** A run's workflow graph does not change while it runs, so the first good read stays. */
 	const graphs = new Map<string, z.infer<typeof workflowGraph>>();
 	const graphOf = async (
@@ -315,34 +415,37 @@ export function runDetailReader(deps: {
 		const read = reader(fetchImpl, row.url, signal);
 		const usage = usageOf(read, runId);
 		try {
-			const [answer, graph] = await Promise.all([
+			const [answer, graph, loaded, live] = await Promise.all([
 				read(`/runs/${encodeURIComponent(runId)}/checkpoint`).then((response) =>
 					body(response, checkpoint),
 				),
 				graphOf(read, runId),
+				packageOf(runId),
+				liveStages(runId),
 			]);
 			const path = stagePath(answer);
 			const stage = path === "" ? null : path;
-			const shownGraph = graph === null ? null : runGraph(graph, answer);
+			const shown =
+				graph === null ? null : shownGraph(graph, answer, loaded, live);
 			const used = await usage;
 			return {
 				stage,
 				lastAgentStage: lastAgentStage({
 					stage,
-					completedStages: answer.completed_nodes,
-					graph: shownGraph,
+					completedStages: shown?.completed ?? answer.completed_nodes,
+					graph: shown?.graph ?? null,
 					succeeded: answer.status === "success",
 				}),
 				completedStages: answer.completed_nodes,
 				retries: answer.node_retries,
-				visits: stageVisits(answer.visits, shownGraph),
+				visits: stageVisits(answer.visits, shown?.graph ?? null),
 				context: answer.context_values,
 				...(used === null
 					? {}
 					: used === "not served"
 						? { usageNotServed: true }
 						: { usage: used }),
-				graph: shownGraph,
+				graph: shown?.graph ?? null,
 			};
 		} catch (error) {
 			if (error instanceof NotServed) {

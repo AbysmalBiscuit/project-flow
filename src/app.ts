@@ -185,6 +185,12 @@ export async function start(options: StartOptions): Promise<Running> {
 		() => clock.now(),
 		{
 			stage: (runId, event) => opened.history.recordStage(runId, event),
+			completedStages: (runId) =>
+				opened.history
+					.stageVisits([runId])
+					.flatMap((visit) =>
+						visit.event === "stage.completed" ? [visit.stage] : [],
+					),
 			asks: (runId, asks) => opened.history.recordAsks(runId, asks),
 			host: (sample) => opened.history.recordHost(sample),
 		},

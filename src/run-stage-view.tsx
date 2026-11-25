@@ -260,11 +260,11 @@ export function steerTarget(
 	if (!isLiveStage(run, facts)) {
 		return null;
 	}
-	const target =
+	const reaches =
 		facts.stage.child === undefined
-			? facts.stage.id
-			: facts.stage.child.findLast(isRunAt)?.id;
-	return target === currentStage ? target : null;
+			? currentStage === facts.stage.id
+			: currentStage?.startsWith(`${facts.stage.id}/`);
+	return reaches === true ? currentStage : null;
 }
 
 /**

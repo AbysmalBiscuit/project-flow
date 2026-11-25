@@ -12,6 +12,7 @@ import type {
 import {
 	diagramStageScale,
 	runStageScale,
+	shownStages,
 	stageFrameId,
 	type WorkflowLayout,
 } from "./graph-workflow.ts";
@@ -59,9 +60,13 @@ export function flowOf(
 	openGraph: (graph: string) => void,
 	focus: StageFocus | null,
 ) {
-	const callerOf = (id: string) => id.split("/")[0] ?? id;
-	const kept = (id: string) => focus === null || focus.lit.has(callerOf(id));
-	const seeded = (id: string) => focus?.seeds.has(callerOf(id)) === true;
+	// The focus of a caller holds each stage of its child graph.
+	const among = (ids: ReadonlySet<string>, id: string): boolean =>
+		id
+			.split("/")
+			.some((_, depth, parts) => ids.has(parts.slice(0, depth + 1).join("/")));
+	const kept = (id: string) => focus === null || among(focus.lit, id);
+	const seeded = (id: string) => focus !== null && among(focus.seeds, id);
 	const frames: FrameNode[] = [...laid.frames].map(([caller, rect]) => ({
 		id: stageFrameId(caller),
 		type: "frame",
@@ -75,7 +80,7 @@ export function flowOf(
 		),
 		data: {},
 	}));
-	const stages: StageNode[] = graph.nodes.flatMap((node) => {
+	const stages: StageNode[] = shownStages(graph, open).flatMap((node) => {
 		const stageNode = (
 			stage: StageFacts["stage"],
 			child: StageNode["data"]["child"],
@@ -110,25 +115,18 @@ export function flowOf(
 					];
 		};
 		const child =
-			node.child === undefined || node.child.length === 0
+			node.child === undefined || node.child.nodes.length === 0
 				? null
 				: { open: open.has(node.id), toggle: () => toggle(node.id) };
-		return [
-			...stageNode(node, child, node.shape, node.kind, node.role),
-			...(node.child ?? []).flatMap((stage) =>
-				stageNode(stage, null, "box", "", undefined),
-			),
-		];
+		return stageNode(node, child, node.shape, node.kind, node.role);
 	});
-	const frameOf = new Set(laid.frames.keys());
-	const ends = (id: string) => (frameOf.has(id) ? stageFrameId(id) : id);
 	const edges: RouteEdge[] = laid.edges.map((edge) => {
 		const faded = focus !== null && !(seeded(edge.from) || seeded(edge.to));
 		return {
 			id: edge.id,
 			type: "route",
-			source: ends(edge.from),
-			target: ends(edge.to),
+			source: edge.from,
+			target: edge.to,
 			className: clsx(board.fades, faded && board.faded),
 			markerEnd: { type: MarkerType.ArrowClosed },
 			data: {

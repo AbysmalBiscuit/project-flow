@@ -1,6 +1,6 @@
 import type { ELK, ElkExtendedEdge, ElkNode } from "elkjs/lib/elk-api.js";
 
-import type { RunGraph, RunGraphEdge } from "./domain.ts";
+import type { RunGraph, RunGraphEdge, RunGraphNode } from "./domain.ts";
 import {
 	directionOptions,
 	frameTree,
@@ -59,13 +59,48 @@ export type WorkflowLayout = {
 	edges: LaidEdge[];
 };
 
-/** The callers whose child graph frame is open and holds at least one stage. */
-function openCallers(graph: RunGraph, open: ReadonlySet<string>): Set<string> {
-	return new Set(
-		graph.nodes
-			.filter((node) => open.has(node.id) && (node.child?.length ?? 0) > 0)
-			.map((node) => node.id),
+/** Each stage that the graph shows: a stage of a child graph shows while each frame that holds it is open. */
+export function shownStages(
+	graph: RunGraph,
+	open: ReadonlySet<string>,
+): RunGraphNode[] {
+	return graph.nodes.flatMap((node) => [
+		node,
+		...(isFramed(node, open) ? shownStages(node.child, open) : []),
+	]);
+}
+
+/** True when the child graph frame of the stage is open and holds at least one stage. */
+function isFramed(
+	node: RunGraphNode,
+	open: ReadonlySet<string>,
+): node is RunGraphNode & { child: RunGraph } {
+	return (
+		open.has(node.id) && node.child !== undefined && node.child.nodes.length > 0
 	);
+}
+
+/**
+ * Where the edges of each open caller end: into the start stage of its child
+ * graph, and out of its exit stage. The frame takes the edges of a child graph
+ * that has no such stage.
+ */
+function frameEnds(framed: readonly (RunGraphNode & { child: RunGraph })[]) {
+	const callers = new Map(framed.map((node) => [node.id, node.child]));
+	const endOf = (id: string, kind: "start" | "exit"): string => {
+		const child = callers.get(id);
+		if (child === undefined) {
+			return id;
+		}
+		return child.edges.length === 0
+			? stageFrameId(id)
+			: (child.nodes.find((node) => node.kind === kind)?.id ??
+					stageFrameId(id));
+	};
+	return {
+		into: (id: string) => endOf(id, "start"),
+		outOf: (id: string) => endOf(id, "exit"),
+	};
 }
 
 /** Each edge that ELK laid out, below each node of the laid tree. */
@@ -80,7 +115,8 @@ function laidEdges(laid: ElkNode): ElkExtendedEdge[] {
  * Lays out a run's workflow graph with ELK `layered`, back edges and self-loops kept.
  *
  * The layout has no layer bound. `textSize` sizes the text of each edge. Each
- * caller in `open` frames its child graph stages, with the caller at the top.
+ * caller in `open` frames its child graph, with the caller in the top left corner. An edge
+ * of the caller enters the start stage and leaves the exit stage of that graph.
  */
 export async function layoutWorkflow(
 	elk: ELK,
@@ -91,59 +127,78 @@ export async function layoutWorkflow(
 	scale: StageScale = runStageScale,
 ): Promise<WorkflowLayout> {
 	const stageSize = scale.size;
-	const framed = openCallers(graph, open);
+	const framedNodes = shownStages(graph, open).filter((node) =>
+		isFramed(node, open),
+	);
 	// A workflow loops back often. Breaking cycles depth first from the nodes in
 	// workflow order keeps each edge out of start pointing along the flow.
 	const options = {
 		...directionOptions(direction, stageSize, scale.gap),
 		"elk.layered.cycleBreaking.strategy": "DEPTH_FIRST",
-		"elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+		// ELK fails on an edge that crosses a frame border when it keeps the model order.
+		...(framedNodes.length === 0
+			? { "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES" }
+			: {}),
 	};
+	// The caller card sits beside the flow, so an arrow into the start stage does not cross it.
+	const framePadding =
+		direction === "top-to-bottom"
+			? `[top=${stageFramePad * 2},left=${stageFramePad * 2 + stageSize.width},bottom=${stageFramePad * 2},right=${stageFramePad}]`
+			: padding(stageFramePad * 2 + stageSize.height, stageFramePad);
+	const callerOf = new Map(
+		framedNodes.map((node) => [stageFrameId(node.id), node.id]),
+	);
 	const holderOf = new Map<string, string>();
-	for (const node of graph.nodes) {
-		if (!framed.has(node.id)) {
-			holderOf.set(node.id, rootId);
-			continue;
+	const hold = (inner: RunGraph, holder: string) => {
+		for (const node of inner.nodes) {
+			const framed = isFramed(node, open);
+			holderOf.set(framed ? stageFrameId(node.id) : node.id, holder);
+			if (framed) {
+				hold(node.child, stageFrameId(node.id));
+			}
 		}
-		holderOf.set(stageFrameId(node.id), rootId);
-		for (const stage of node.child ?? []) {
-			holderOf.set(stage.id, stageFrameId(node.id));
-		}
-	}
-	const nodeOf = (id: string) => (framed.has(id) ? stageFrameId(id) : id);
-	const frames = new Set([...framed].map(stageFrameId));
+	};
+	hold(graph, rootId);
+	const shownEdges = [graph, ...framedNodes.map((node) => node.child)].flatMap(
+		(inner) => inner.edges,
+	);
+	const ends = frameEnds(framedNodes);
 	const tree = frameTree({
 		holderOf,
 		optionsOf: (id) =>
-			frames.has(id)
+			callerOf.has(id)
 				? {
 						...options,
-						"elk.padding": padding(
-							stageFramePad * 2 + stageSize.height,
-							stageFramePad,
-						),
+						"elk.padding": framePadding,
 						"elk.nodeSize.constraints": "MINIMUM_SIZE",
-						"elk.nodeSize.minimum": `(${stageSize.width + stageFramePad * 2}, ${stageSize.height})`,
+						"elk.nodeSize.minimum": `(${stageSize.width + stageFramePad * 2}, ${stageSize.height + stageFramePad * 2})`,
 					}
 				: undefined,
 		sizeOf: () => stageSize,
-		edges: graph.edges.map((edge, index) => {
+		edges: [],
+		selfLoops: true,
+	});
+	const laid = await elk.layout({
+		id: rootId,
+		layoutOptions: {
+			...options,
+			"elk.json.edgeCoords": "ROOT",
+			...(framedNodes.length === 0
+				? {}
+				: { "elk.hierarchyHandling": "INCLUDE_CHILDREN" }),
+		},
+		children: tree.children(rootId),
+		edges: shownEdges.map((edge, index) => {
 			const text = edgeText(edge);
 			return {
-				from: nodeOf(edge.from),
-				to: nodeOf(edge.to),
+				id: `edge${index}`,
+				sources: [ends.outOf(edge.from)],
+				targets: [ends.into(edge.to)],
 				...(text === undefined
 					? {}
 					: { labels: [{ id: `text${index}`, text, ...textSize(text) }] }),
 			};
 		}),
-		selfLoops: true,
-	});
-	const laid = await elk.layout({
-		id: rootId,
-		layoutOptions: { ...options, "elk.json.edgeCoords": "ROOT" },
-		children: tree.children(rootId),
-		edges: tree.edgesIn(rootId),
 	});
 	const layout: WorkflowLayout = {
 		stages: new Map(),
@@ -151,7 +206,7 @@ export async function layoutWorkflow(
 		edges: [],
 	};
 	for (const [id, rect] of placeTree(laid, { x: 0, y: 0 })) {
-		const caller = [...framed].find((node) => stageFrameId(node) === id);
+		const caller = callerOf.get(id);
 		if (caller === undefined) {
 			layout.stages.set(id, { x: rect.x, y: rect.y });
 			continue;
@@ -163,7 +218,7 @@ export async function layoutWorkflow(
 		});
 	}
 	for (const edge of laidEdges(laid)) {
-		const source = graph.edges[Number(edge.id.slice("edge".length))];
+		const source = shownEdges[Number(edge.id.slice("edge".length))];
 		if (source === undefined) {
 			continue;
 		}
@@ -175,6 +230,8 @@ export async function layoutWorkflow(
 		const label = edge.labels?.[0];
 		layout.edges.push({
 			...source,
+			from: edge.sources[0] ?? source.from,
+			to: edge.targets[0] ?? source.to,
 			id: edge.id,
 			points,
 			...(label?.text === undefined

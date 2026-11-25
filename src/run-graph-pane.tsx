@@ -39,6 +39,7 @@ import {
 } from "./run-graph-model.ts";
 import { edgeTypes, nodeTypes } from "./run-graph-nodes.tsx";
 import { liveStage, stageFacts } from "./run-stage.tsx";
+import { allStages } from "./run-subgraphs.ts";
 import { runGraphHelp, runGraphLabel } from "./run-terms.ts";
 import { floatPanelLabel } from "./terms.ts";
 import { colours, measure, radius } from "./tokens.stylex.ts";
@@ -74,6 +75,9 @@ const paneStyles = stylex.create({
 	},
 });
 
+/** The least zoom at which the opening view shows a whole frame. */
+const leastFrameZoom = 0.4;
+
 /** Lays out the graph again only when its stages, edges, open frames, direction or scale change. */
 function useLaidWorkflow(
 	graph: Graph,
@@ -82,10 +86,7 @@ function useLaidWorkflow(
 	scale: StageScale,
 ): WorkflowLayout | undefined {
 	const shape = JSON.stringify([
-		graph.nodes.map((node) => [
-			node.id,
-			(node.child ?? []).map((stage) => stage.id),
-		]),
+		allStages(graph).map((node) => [node.id, node.child?.edges]),
 		graph.edges,
 		[...open].toSorted(),
 		direction,
@@ -122,7 +123,7 @@ export function GraphPane({
 	const open = useMemo(
 		() =>
 			new Set(
-				graph.nodes
+				allStages(graph)
 					.filter(
 						(node) =>
 							node.child !== undefined &&
@@ -138,7 +139,12 @@ export function GraphPane({
 	const clicks = useClickOrDouble();
 	const stagesFocus = useMemo(() => {
 		const seeds = shownSeeds(focus.focus, focus.preview);
-		return seeds.size === 0 ? null : stageFocus(seeds, graph.edges);
+		return seeds.size === 0
+			? null
+			: stageFocus(seeds, [
+					...graph.edges,
+					...allStages(graph).flatMap((node) => node.child?.edges ?? []),
+				]);
 	}, [focus.focus, focus.preview, graph]);
 	const flow = useMemo(
 		() =>
@@ -171,13 +177,10 @@ export function GraphPane({
 		],
 	);
 	// The view opens on the live stage, or on the whole open frame that holds it.
-	const caller = liveStage(graph)?.id.split("/")[0];
-	const liveId =
-		caller === undefined
-			? undefined
-			: laid?.frames.has(caller) === true
-				? stageFrameId(caller)
-				: caller;
+	// A frame too large to read in the pane gives way to its live stage.
+	const live = liveStage(graph)?.id;
+	const caller = live?.split("/").slice(0, -1).join("/") ?? "";
+	const liveFrame = laid?.frames.get(caller);
 	const bounds = useMemo(
 		() =>
 			run === null && laid !== undefined && laid.stages.size > 0
@@ -193,12 +196,18 @@ export function GraphPane({
 				height: pane.clientHeight,
 			});
 		}
+		const readable =
+			liveFrame !== undefined &&
+			pane !== null &&
+			liveFrame.width * leastFrameZoom <= pane.clientWidth &&
+			liveFrame.height * leastFrameZoom <= pane.clientHeight;
+		const shown = readable ? stageFrameId(caller) : live;
 		return {
 			maxZoom: 1,
 			padding: 0.2,
-			...(liveId === undefined ? {} : { nodes: [{ id: liveId }] }),
+			...(shown === undefined ? {} : { nodes: [{ id: shown }] }),
 		};
-	}, [bounds, liveId]);
+	}, [bounds, live, liveFrame, caller]);
 	const fitAll = useCallback(() => ({ padding: 0.1 }), []);
 	return (
 		<>

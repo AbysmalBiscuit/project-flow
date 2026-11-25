@@ -3,13 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import type { RunGraph as Graph, ShownFactoryRun } from "./domain.ts";
+import { liveRunStatusKinds } from "./kinds.ts";
 import { pageQuery } from "./queries-page.ts";
 import type { DiagramCalls } from "./run-graph-model.ts";
 import { GraphPane } from "./run-graph-pane.tsx";
 import { StagePane } from "./run-stage-pane.tsx";
 import { stageFacts } from "./run-stage.tsx";
+import { allStages } from "./run-subgraphs.ts";
 import { measure, space } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
+
+const liveGraphPollMs = 5000;
 
 const styles = stylex.create({
 	withPane: {
@@ -56,16 +60,23 @@ export function RunGraph({
 	run: ShownFactoryRun;
 	onOpenStage: (stage: string) => void;
 }) {
-	const { data } = useQuery(pageQuery.checkpoint(run));
-	const agents = useQuery(pageQuery.agents(run)).data ?? [];
+	// A fan-out branch can end with no change of the run's stage, so a live run reads again on a timer.
+	const refetchInterval = liveRunStatusKinds.some(
+		(kind) => kind === run.statusKind,
+	)
+		? liveGraphPollMs
+		: false;
+	const { data } = useQuery({
+		...pageQuery.checkpoint(run),
+		refetchInterval,
+	});
+	const agents =
+		useQuery({ ...pageQuery.agents(run), refetchInterval }).data ?? [];
 	const [picked, setPicked] = useState<string | null>(null);
 	if (typeof data !== "object" || data.graph === null) {
 		return null;
 	}
-	const stages = data.graph.nodes.flatMap((node) => [
-		node,
-		...(node.child ?? []),
-	]);
+	const stages = allStages(data.graph);
 	// A picked child stage that the checkpoint no longer lists falls back to its caller.
 	const stage =
 		stages.find((item) => item.id === picked) ??

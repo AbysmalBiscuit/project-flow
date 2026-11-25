@@ -53,7 +53,7 @@ describe("the visits of a run's stages", () => {
 			runGraph,
 		);
 		const child = read.graph?.nodes
-			.flatMap((node) => node.child ?? [])
+			.flatMap((node) => node.child?.nodes ?? [])
 			.find((stage) => stage.id === "post_pr/post_pr");
 		expect(child?.visits).toBeGreaterThan(0);
 		expect(read.visits["post_pr/post_pr"]).toBe(child?.visits);

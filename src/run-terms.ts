@@ -342,7 +342,7 @@ export const runGraphLegendLabel = {
 	edge: "An edge with its condition or label",
 	edgeSample: "outcome=success",
 	calledGraph:
-		"A frame holds the stages that the run reached in the graph that a stage calls",
+		"A frame holds the graph that a stage calls. Each arrow of the stage enters at Start and leaves at Exit",
 	roles: "Stage roles",
 	noRole: "no role",
 	calledGraphDiagram:
@@ -362,6 +362,10 @@ export const openSubgraphLabel = (graph: string): string =>
 
 export function stageVisitsLabel(visits: number): string {
 	return `${visits} ${visits === 1 ? "visit" : "visits"}`;
+}
+
+export function stageCopiesLabel(copies: readonly string[]): string {
+	return `${copies.length} running: ${copies.join(", ")}`;
 }
 
 export function stageRetriesLabel(retries: number): string {

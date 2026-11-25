@@ -15,6 +15,7 @@ import {
 	eventFrames,
 	type Follow,
 	nodeAfter,
+	runningAfter,
 	streamedRunPollMs,
 	streamRetryMs,
 } from "./factory-events.ts";
@@ -129,9 +130,11 @@ export function flagFactory(value: string): Factory | { error: string } {
 	};
 }
 
-/** Takes the stage events of the factory feed, the asks of each asks read and the host samples, for the run history. */
+/** Gives the completed stages of a run, and takes the stage events of the factory feed, the asks of each asks read and the host samples, for the run history. */
 export type HistorySink = {
 	stage: (runId: string, event: StageEvent) => void;
+	/** The path of each stage of the run that the run history holds as completed. */
+	completedStages: (runId: string) => string[];
 	asks: (runId: string, asks: RunAsks) => void;
 	host: (sample: HostSample) => void;
 };
@@ -157,7 +160,12 @@ export function factoryReader(
 	listed: () => ListedFactory[],
 	signal: AbortSignal,
 	now: () => Date,
-	history: HistorySink = { stage: () => {}, asks: () => {}, host: () => {} },
+	history: HistorySink = {
+		stage: () => {},
+		completedStages: () => [],
+		asks: () => {},
+		host: () => {},
+	},
 	/** The run PRs that the run history stored, so a restart does not read an ended run's PR again. */
 	knownPulls: readonly KnownPull[] = [],
 ): FactoryReader {
@@ -288,6 +296,8 @@ export function factoryReader(
 	};
 	/** The current node of each run, by run id, from the event streams. */
 	const stages = new WatchedMap<string, string>(runsChanged);
+	/** The running stages of each run, by run id, since its event stream opened. */
+	const runningStages = new Map<string, ReadonlySet<string>>();
 	/** The last box event of each run, by run id, from the event streams. */
 	const lastEvents = new Map<string, RunEvent>();
 	const follows = new Map<string, Follow>();
@@ -561,6 +571,10 @@ export function factoryReader(
 	/** `GET /runs`, then the current node of each active run from its checkpoint. */
 	const snapshot = async (factory: ListedFactory): Promise<void> => {
 		await readRunsOf(factory);
+		// The stream gives no event that it missed while it was closed.
+		for (const { run } of readRuns.get(factory.url) ?? []) {
+			runningStages.delete(run.id);
+		}
 		const read = reader(fetchImpl, factory.url, signal);
 		await Promise.all(
 			(readRuns.get(factory.url) ?? []).flatMap(({ run }) =>
@@ -605,6 +619,14 @@ export function factoryReader(
 				stage: frame.item.node_path,
 				...(frame.recorded_at === undefined ? {} : { at: frame.recorded_at }),
 			});
+			runningStages.set(
+				frame.run_id,
+				runningAfter(
+					runningStages.get(frame.run_id),
+					frame.item.event,
+					frame.item.node_path,
+				),
+			);
 			const node = nodeAfter(
 				stages.get(frame.run_id),
 				frame.item.event,
@@ -761,6 +783,7 @@ export function factoryReader(
 			reachable,
 		);
 	const sandbox = runSandboxReader({ fetchImpl, signal, statusRowOf });
+	const sources = runSourceReader({ fetchImpl, signal, statusRowOf });
 	return {
 		check,
 		settled,
@@ -788,6 +811,9 @@ export function factoryReader(
 			statusRowOf,
 			runs: runList,
 			stages,
+			runningStages,
+			completedStages: history.completedStages,
+			source: sources.source,
 			lastEvents,
 		}),
 		events: runEventsReader({ fetchImpl, signal, statusRowOf }),
@@ -802,7 +828,7 @@ export function factoryReader(
 		...runArtifactsReader({ fetchImpl, signal, statusRowOf }),
 		sandbox,
 		files: runFilesReader({ fetchImpl, signal, statusRowOf, sandbox }),
-		...runSourceReader({ fetchImpl, signal, statusRowOf }),
+		...sources,
 		...factoryPackagesReader({
 			fetchImpl,
 			signal,

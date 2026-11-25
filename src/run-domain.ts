@@ -374,6 +374,8 @@ export type RunStage = {
 };
 
 export type RunGraphNode = RunStage & {
+	/** The copies of a fan-out stage that run now, such as `slices_1`. */
+	copies?: string[];
 	/** The Graphviz shape of the workflow node. */
 	shape: string;
 	/** The workcell handler that the node runs, such as `codergen` or `wait.human`. */
@@ -381,11 +383,10 @@ export type RunGraphNode = RunStage & {
 	/** The agent role of the node, such as `implementer`, from its `class` attribute. */
 	role?: string;
 	/**
-	 * The child graph that the stage calls. The factory serves only the entry
-	 * graph, so the stages are those that the checkpoint records over all the
-	 * calls, ended and live.
+	 * The child graph that the stage calls, from the workflow source. With no
+	 * source it holds the stages that the checkpoint records, and no edges.
 	 */
-	child?: RunStage[];
+	child?: RunGraph;
 };
 
 export type RunGraphEdge = {

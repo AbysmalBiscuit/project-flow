@@ -197,6 +197,10 @@ _Avoid_: Machine pool, fleet
 The step of the workcell flow that a run is in: a node of the run's graph.
 _Avoid_: Phase, step, node (when the stage is meant)
 
+**Child graph**:
+The graph that a run stage calls. Project Flow takes its stages and edges from the workflow source of the run, so the run graph shows it as a frame. Each arrow of the caller stage enters the start stage of the frame and leaves its exit stage. A child graph can call another child graph. A stage is current while the event stream or a run agent reports that it runs, so each live branch of a fan-out is current.
+_Avoid_: Subflow, nested workflow
+
 **Run checkpoint**:
 The snapshot that a box keeps of where a run is in its flow: the current stage, the completed stages, the retries and visits of each stage, and the run context. Each visit of a review stage is one review round. Project Flow reads it from `GET /runs/{id}/checkpoint` of the hub that reports the run, or else of its box.
 _Avoid_: Run state, run detail

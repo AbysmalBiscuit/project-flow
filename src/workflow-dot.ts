@@ -234,11 +234,17 @@ function runGraphOf(text: string): CallingGraph {
 	};
 }
 
+/** Each graph of a workflow source, by its path in the package. */
+export function parsedSource(
+	source: RunSource,
+): ReadonlyMap<string, CallingGraph> {
+	return new Map(
+		source.graphs.map((graph) => [graph.path, runGraphOf(graph.text)]),
+	);
+}
+
 /** The entry graph of a workflow source, then each graph that a run can call from it, in call order. */
 export function sourceGraphs(source: RunSource): WorkflowGraph[] {
-	const texts = new Map(source.graphs.map((graph) => [graph.path, graph.text]));
-	return inCallOrder(source.entry, (name) => {
-		const text = texts.get(name);
-		return text === undefined ? undefined : runGraphOf(text);
-	});
+	const graphs = parsedSource(source);
+	return inCallOrder(source.entry, (name) => graphs.get(name));
 }

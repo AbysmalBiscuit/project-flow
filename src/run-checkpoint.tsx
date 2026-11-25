@@ -18,6 +18,7 @@ import {
 	stageFacts,
 	stageTimeLabel,
 } from "./run-stage.tsx";
+import { allStages } from "./run-subgraphs.ts";
 import {
 	childStagesLabel,
 	costLabel,
@@ -114,7 +115,11 @@ function stageTree(checkpoint: RunCheckpoint): ReachedStage[] {
 	return stagesOf(checkpoint).flatMap((id): ReachedStage[] => {
 		const node = nodes.get(id);
 		if (node !== undefined) {
-			return [{ stage: node, children: node.child ?? [] }];
+			const reached =
+				node.child === undefined
+					? []
+					: allStages(node.child).filter((stage) => stage.state !== "ahead");
+			return [{ stage: node, children: reached }];
 		}
 		return checkpoint.graph === null
 			? [

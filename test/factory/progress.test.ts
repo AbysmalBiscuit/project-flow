@@ -78,7 +78,7 @@ describe("factory runs", () => {
 				);
 				const nodeOf = (id: string) =>
 					graph?.nodes.find((node) => node.id === id);
-				expect(nodeOf("post_pr")).toEqual({
+				expect(nodeOf("post_pr")).toMatchObject({
 					id: "post_pr",
 					label: "Post PR",
 					shape: "box",
@@ -86,31 +86,36 @@ describe("factory runs", () => {
 					state: "current",
 					visits: 0,
 					retries: 0,
-					child: [
-						{
-							id: "post_pr/start",
-							label: "start",
-							state: "completed",
-							visits: 1,
-							retries: 0,
-						},
-						{
-							id: "post_pr/draft_pr",
-							label: "draft_pr",
-							state: "completed",
-							visits: 1,
-							retries: 0,
-						},
-						{
-							id: "post_pr/post_pr",
-							label: "post_pr",
-							state: "current",
-							visits: 2,
-							retries: 0,
-						},
-					],
+					child: {
+						nodes: [
+							{
+								id: "post_pr/start",
+								label: "start",
+								state: "completed",
+								visits: 1,
+								retries: 0,
+							},
+							{
+								id: "post_pr/draft_pr",
+								label: "draft_pr",
+								state: "completed",
+								visits: 1,
+								retries: 0,
+							},
+							{
+								id: "post_pr/post_pr",
+								label: "post_pr",
+								state: "current",
+								visits: 2,
+								retries: 0,
+							},
+						],
+						edges: [],
+					},
 				});
-				expect(nodeOf("report")).toMatchObject({ child: [] });
+				expect(nodeOf("report")).toMatchObject({
+					child: { nodes: [], edges: [] },
+				});
 				expect(
 					Object.fromEntries(
 						(graph?.nodes ?? []).map((node) => [node.shape, node.kind]),
@@ -181,33 +186,36 @@ describe("factory runs", () => {
 					graph?.nodes.find((node) => node.id === id);
 				expect(nodeOf("post_pr")).toMatchObject({
 					state: "completed",
-					child: [
-						{
-							id: "post_pr/start",
-							label: "start",
-							state: "completed",
-							visits: 1,
-							retries: 0,
-						},
-						{
-							id: "post_pr/draft_pr",
-							label: "draft_pr",
-							state: "completed",
-							visits: 1,
-							retries: 0,
-						},
-						{
-							id: "post_pr/post_pr",
-							label: "post_pr",
-							state: "completed",
-							visits: 1,
-							retries: 0,
-						},
-					],
+					child: {
+						nodes: [
+							{
+								id: "post_pr/start",
+								label: "start",
+								state: "completed",
+								visits: 1,
+								retries: 0,
+							},
+							{
+								id: "post_pr/draft_pr",
+								label: "draft_pr",
+								state: "completed",
+								visits: 1,
+								retries: 0,
+							},
+							{
+								id: "post_pr/post_pr",
+								label: "post_pr",
+								state: "completed",
+								visits: 1,
+								retries: 0,
+							},
+						],
+						edges: [],
+					},
 				});
 				expect(nodeOf("conceptual")).toMatchObject({
 					state: "completed",
-					child: [],
+					child: { nodes: [], edges: [] },
 				});
 			} finally {
 				await app.stop();
@@ -248,8 +256,8 @@ describe("factory runs", () => {
 				).json()) as RunCheckpoint;
 				expect(stage).toBe("report/summary");
 				expect(
-					graph?.nodes.find((node) => node.id === "report")?.child,
-				).toEqual([
+					graph?.nodes.find((node) => node.id === "report")?.child?.nodes,
+				).toMatchObject([
 					{
 						id: "report/start",
 						label: "start",
@@ -293,7 +301,7 @@ describe("factory runs", () => {
 				).json()) as RunCheckpoint;
 				const postPr = graph?.nodes.find((node) => node.id === "post_pr");
 				expect(postPr?.state).toBe("failed");
-				expect(postPr?.child?.at(-1)).toMatchObject({
+				expect(postPr?.child?.nodes.at(-1)).toMatchObject({
 					id: "post_pr/post_pr",
 					state: "failed",
 				});

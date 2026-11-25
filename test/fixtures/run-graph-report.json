@@ -161,7 +161,10 @@
 			"state": "completed",
 			"visits": 2,
 			"retries": 0,
-			"child": []
+			"child": {
+				"nodes": [],
+				"edges": []
+			}
 		},
 		{
 			"id": "join",
@@ -243,29 +246,60 @@
 			"state": "current",
 			"visits": 0,
 			"retries": 0,
-			"child": [
-				{
-					"id": "post_pr/start",
-					"label": "start",
-					"state": "completed",
-					"visits": 1,
-					"retries": 0
-				},
-				{
-					"id": "post_pr/draft_pr",
-					"label": "draft_pr",
-					"state": "completed",
-					"visits": 1,
-					"retries": 0
-				},
-				{
-					"id": "post_pr/post_pr",
-					"label": "post_pr",
-					"state": "current",
-					"visits": 2,
-					"retries": 0
-				}
-			]
+			"child": {
+				"nodes": [
+					{
+						"id": "post_pr/start",
+						"label": "start",
+						"state": "completed",
+						"visits": 1,
+						"retries": 0,
+						"shape": "box",
+						"kind": "start"
+					},
+					{
+						"id": "post_pr/draft_pr",
+						"label": "draft_pr",
+						"state": "completed",
+						"visits": 1,
+						"retries": 0,
+						"shape": "box",
+						"kind": "codergen"
+					},
+					{
+						"id": "post_pr/post_pr",
+						"label": "post_pr",
+						"state": "current",
+						"visits": 2,
+						"retries": 0,
+						"shape": "box",
+						"kind": "codergen"
+					},
+					{
+						"id": "post_pr/exit",
+						"label": "exit",
+						"state": "ahead",
+						"visits": 0,
+						"retries": 0,
+						"shape": "box",
+						"kind": "exit"
+					}
+				],
+				"edges": [
+					{
+						"from": "post_pr/start",
+						"to": "post_pr/draft_pr"
+					},
+					{
+						"from": "post_pr/draft_pr",
+						"to": "post_pr/post_pr"
+					},
+					{
+						"from": "post_pr/post_pr",
+						"to": "post_pr/exit"
+					}
+				]
+			}
 		},
 		{
 			"id": "report",
@@ -275,7 +309,10 @@
 			"state": "ahead",
 			"visits": 0,
 			"retries": 0,
-			"child": []
+			"child": {
+				"nodes": [],
+				"edges": []
+			}
 		}
 	],
 	"edges": [
