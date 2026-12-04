@@ -17,6 +17,12 @@ import type {
 	Ticket,
 	WorkcellRun,
 } from "./domain.ts";
+import type {
+	BatchVerdict,
+	ExpertisePage,
+	ExpertiseWriteResult,
+	MergeDecision,
+} from "./expertise-page.ts";
 import type { FactoryEntry, FactoryFloor } from "./factories.ts";
 import type { FactoryPackage, PackageDetail } from "./factory-packages.ts";
 import type {
@@ -284,6 +290,18 @@ export type FactoryReader = {
 	) => Promise<MemoryWriteResult>;
 	/** `POST /repos/{owner}/{name}/memories/merges` of the factory whose row gives the newest run of the repo its status. */
 	merge: (repo: string, merge: MergeBody) => Promise<MemoryWriteResult>;
+	/** `GET /expertise/graph` of the first reachable factory that serves the expertise graph. */
+	expertise: () => Promise<ExpertisePage>;
+	/** `POST /expertise/batches/{batch}/{verdict}` of the factory that served the expertise graph. */
+	moveBatch: (
+		batch: string,
+		verdict: BatchVerdict,
+	) => Promise<ExpertiseWriteResult>;
+	/** `POST /expertise/merges/{id}` of the factory that served the expertise graph, as Lev. */
+	decideMerge: (
+		mergeId: string,
+		decision: MergeDecision,
+	) => Promise<ExpertiseWriteResult>;
 	/** The PR of the run from `GET /runs/{id}` of the factory whose row gives the run its status. */
 	pull: (runId: string) => Promise<HistoryAnswer<FactoryPull | "no pull">>;
 	/**
@@ -346,7 +364,7 @@ export type FactoryReader = {
 	settings: (runId: string) => Promise<RunSettingsRead>;
 	/**
 	 * Post an answer to an open question of a run, on the factory whose row gives the run its status.
-	 * Answers, steers, cancels, resumes, restarts, deletes, archives, memory votes, memory corrections and memory merges are the only write requests that the app sends to a factory.
+	 * Answers, steers, cancels, resumes, restarts, deletes, archives, memory votes, memory corrections, memory merges, expertise batch verdicts and expertise merge decisions are the only write requests that the app sends to a factory.
 	 */
 	answer: (
 		run: string,

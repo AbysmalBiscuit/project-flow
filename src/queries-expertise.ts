@@ -1,0 +1,47 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import type { BatchVerdict, MergeDecision } from "./expertise-page.ts";
+import { expertiseCopy } from "./expertise-terms.ts";
+import { pageQuery } from "./queries-page.ts";
+
+async function postExpertise(path: string, body: unknown): Promise<void> {
+	const response = await fetch(path, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+	if (!response.ok) {
+		const reply = (await response.json().catch(() => null)) as {
+			error?: string;
+		} | null;
+		throw new Error(reply?.error ?? expertiseCopy.writeFailed);
+	}
+}
+
+function useReadAgain() {
+	const queries = useQueryClient();
+	return () => queries.invalidateQueries(pageQuery.expertise);
+}
+
+export function useBatchVerdict(batch: string) {
+	const readAgain = useReadAgain();
+	return useMutation({
+		mutationFn: (verdict: BatchVerdict) =>
+			postExpertise(
+				`/api/expertise/batches/${encodeURIComponent(batch)}/${verdict}`,
+				{},
+			),
+		onSuccess: readAgain,
+	});
+}
+
+export function useMergeDecision(mergeId: string) {
+	const readAgain = useReadAgain();
+	return useMutation({
+		mutationFn: (decision: MergeDecision) =>
+			postExpertise(`/api/expertise/merges/${encodeURIComponent(mergeId)}`, {
+				decision,
+			}),
+		onSuccess: readAgain,
+	});
+}

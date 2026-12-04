@@ -19,6 +19,7 @@ import {
 	streamedRunPollMs,
 	streamRetryMs,
 } from "./factory-events.ts";
+import { factoryExpertiseReader } from "./factory-expertise.ts";
 import {
 	boxPool,
 	hostRoute,
@@ -821,6 +822,14 @@ export function factoryReader(
 			runs: runList,
 			statusRowOf,
 			listed,
+		}),
+		...factoryExpertiseReader({
+			fetchImpl,
+			signal,
+			reachable: () =>
+				listed().filter(
+					(factory) => found.get(factory.url)?.reachable === true,
+				),
 		}),
 		...runArtifactsReader({ fetchImpl, signal, statusRowOf }),
 		sandbox,

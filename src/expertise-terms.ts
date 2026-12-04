@@ -1,0 +1,51 @@
+export const expertiseCopy = {
+	subtitle:
+		"Who knows which topic, who works with whom, and the assertions that wait for review.",
+	source: "GET /expertise/graph",
+	views: {
+		people: "People",
+		topics: "Topics",
+		review: "Review",
+	},
+	reviewView: (count: number): string =>
+		count === 0 ? "Review" : `Review (${count})`,
+	notServed: "No reachable factory serves the expertise graph.",
+	unreachable: "No factory answered the expertise graph read.",
+	refused: (factory: string, reason: string): string =>
+		`${factory} refused the expertise graph read: ${reason}`,
+	noPeople: "The expertise graph has no person with a topic or a link yet.",
+	noTopics: "The expertise graph has no topic with a person yet.",
+	pickPerson: "Pick a person to see what they know and who they work with.",
+	pickTopic: "Pick a topic or a person.",
+	allTeams: "All teams",
+	team: "Team",
+	knows: "Knows",
+	worksWith: "Works with",
+	people: "People who know it",
+	topicsUnder: "Topics under it",
+	evidence: "Evidence",
+	noKnown: "No live assertion names this person.",
+	noLinks: "No interaction names this person.",
+	noExperts: "No live assertion names this topic.",
+	notInvolved: "Not involved",
+	pinned: "Pinned",
+	score: (score: number): string => `score ${score.toFixed(2)}`,
+	interactions: (count: number, threads: number): string =>
+		`${count} ${count === 1 ? "interaction" : "interactions"}, ${threads} shared ${threads === 1 ? "thread" : "threads"}`,
+	batches: "Batches in review",
+	noBatches: "No batch waits for review.",
+	batch: (count: number): string => `${count} assertions`,
+	release: "Release",
+	discard: "Discard",
+	discardTitle: "Discard this batch?",
+	discardBody:
+		"The assertions of the batch become withdrawn, and no topic of the batch is written.",
+	merges: "Topic merges",
+	noMerges: "No merge proposal waits for a person.",
+	merge: (merged: string, kept: string): string => `${merged} into ${kept}`,
+	mergeCounts: (similarity: number, merged: number, kept: number): string =>
+		`similarity ${similarity.toFixed(2)}, ${merged} and ${kept} live assertions`,
+	confirm: "Confirm",
+	reject: "Reject",
+	writeFailed: "The factory did not take the decision.",
+} as const;
