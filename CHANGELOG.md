@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.1.4](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.3...v0.1.4) (2026-12-05)
+
+
+### Features
+
+* **expertise:** add the expertise tab ([#914](https://github.com/AbysmalBiscuit/project-flow/issues/914)) ([aca2c8c](https://github.com/AbysmalBiscuit/project-flow/commit/aca2c8c64f25fe992eb7693b6df95323a5f5fe26))
+* **factories:** keep last values on a silent card ([ec37069](https://github.com/AbysmalBiscuit/project-flow/commit/ec37069638231b3cd6b1302afbc4cf52ea69e557))
+* **factories:** save tab view, page lists, chart axes ([5ee60bc](https://github.com/AbysmalBiscuit/project-flow/commit/5ee60bcd1cdb3979ec24be3ddf776f50999f2104))
+* **graph:** shortcuts dialog, drag-select and copy keys ([6f80988](https://github.com/AbysmalBiscuit/project-flow/commit/6f80988b69d0a33686c51b2f408846909f0bfb8a))
+* **insights:** keep the size of each run PR ([11e516f](https://github.com/AbysmalBiscuit/project-flow/commit/11e516f9936bdc6e9ccf6bec7e9dc4427e0e18dc))
+* **memories:** add the Memories tab with votes ([1c7f19d](https://github.com/AbysmalBiscuit/project-flow/commit/1c7f19d3d59eecd72c762860f1261ed6b538bca4))
+* **memories:** correct, suppress and merge memories ([adce82c](https://github.com/AbysmalBiscuit/project-flow/commit/adce82c3d50aed9817acc89f95e7f995ec5a5d81))
+* **page:** list and detail layouts on five tabs ([#911](https://github.com/AbysmalBiscuit/project-flow/issues/911)) ([65fb970](https://github.com/AbysmalBiscuit/project-flow/commit/65fb970cae10ac12d835db55d3b0679cd32c38e0))
+* **page:** reload tabs on server restart, split long modules ([bf68102](https://github.com/AbysmalBiscuit/project-flow/commit/bf68102d1d6d6c9085a11bccac732ee67651e601))
+* **runs:** draw child graphs and live branches ([859b2f8](https://github.com/AbysmalBiscuit/project-flow/commit/859b2f8794ba4009734a04bb101f7988d84368a5))
+* **runs:** link the ticket on the run page, with a copy button ([a59a07f](https://github.com/AbysmalBiscuit/project-flow/commit/a59a07f176b560da4c77b6c9e3b50495f6600ecf))
+* **settings:** one section at a time, and tracker tokens from Doppler ([#913](https://github.com/AbysmalBiscuit/project-flow/issues/913)) ([03b9077](https://github.com/AbysmalBiscuit/project-flow/commit/03b9077f59f115064cab96951dc8e248c28414f5))
+* **workflows:** legend, version dates, fixed graph height ([e678c77](https://github.com/AbysmalBiscuit/project-flow/commit/e678c770cd3a8494ef10651fd692ba6e666b8ec8))
+* **workflows:** open stage details from the graph ([b72a692](https://github.com/AbysmalBiscuit/project-flow/commit/b72a69264637ef2ecc50e6115a61cb3dc34633a5))
+* **workflows:** show main flow and graph callers ([fc7f73c](https://github.com/AbysmalBiscuit/project-flow/commit/fc7f73cbfeecb7774e3aabce735811da08b842e4))
+
+
+### Bug Fixes
+
+* **factories:** match running and attention heights ([9835f0d](https://github.com/AbysmalBiscuit/project-flow/commit/9835f0d0e1c51c989fdc60f4dc63a8069a9c079e))
+* **factories:** name the disk in the full-disk note ([fedc27b](https://github.com/AbysmalBiscuit/project-flow/commit/fedc27b3748c78de057e36c5dc56269dcc03c9d8))
+* **factory:** show restarted runs and stay on the page after a restart ([#912](https://github.com/AbysmalBiscuit/project-flow/issues/912)) ([38be016](https://github.com/AbysmalBiscuit/project-flow/commit/38be01602d5ec714bf0e343bcf9da5aa5c83a75d))
+* **graph:** bend arrows at right angles between rows ([1605a2f](https://github.com/AbysmalBiscuit/project-flow/commit/1605a2fef830a7424576419017b2d17eb2eb5336))
+* **history:** log, pace and keep PR reads ([e9f51e9](https://github.com/AbysmalBiscuit/project-flow/commit/e9f51e95f9465d915cf95a7c762dd6db7b83af8a))
+* **links:** read PR link words per tracker ([#909](https://github.com/AbysmalBiscuit/project-flow/issues/909)) ([b7a3b7c](https://github.com/AbysmalBiscuit/project-flow/commit/b7a3b7c7cc2005d88787c3e09077ad7337101c91))
+
 ## [0.1.3](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.2...v0.1.3) (2026-11-06)
 
 
