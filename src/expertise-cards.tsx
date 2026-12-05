@@ -20,6 +20,9 @@ import { clsx } from "./ui.ts";
 /** A picked node: a person id, or a topic name. */
 export type Picked = { kind: "person" | "topic"; id: string } | null;
 
+/** The picked nodes, in pick order. The detail shows the last one. */
+export type Picks = readonly NonNullable<Picked>[];
+
 /** How many rows a card list shows before its Show all button. */
 const shortList = 12;
 

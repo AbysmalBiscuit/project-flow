@@ -19,6 +19,7 @@ import { forcePlaces } from "./expertise-layout.ts";
 import { LegendFrame } from "./graph-core-view.tsx";
 import { float, FloatPanel } from "./graph-float.tsx";
 import { GraphTools } from "./graph-pane.tsx";
+import { useShortcut } from "./shortcuts.ts";
 import { floatPanelLabel } from "./terms.ts";
 import {
 	colours,
@@ -243,7 +244,7 @@ const nodeTypes = { dot: Dot };
 const diameterOf = (node: GraphNode) =>
 	(node.kind === "topic" ? 18 : 14) + node.size * 30;
 
-/** A force graph of people and topics. A pick fades each node that no link joins to the picked node. */
+/** A force graph of people and topics. A pick fades each node that no link joins to a picked node. Shift adds nodes to the picks by click or drag, and Esc clears them. */
 export function ExpertiseGraph({
 	id = "expertise-graph",
 	nodes,
@@ -256,8 +257,8 @@ export function ExpertiseGraph({
 	id?: string;
 	nodes: readonly GraphNode[];
 	links: readonly GraphLink[];
-	picked: string | null;
-	onPick: (id: string | null) => void;
+	picked: readonly string[];
+	onPick: (ids: readonly string[]) => void;
 	label: string;
 	legend?: ReactNode;
 }) {
@@ -292,17 +293,20 @@ export function ExpertiseGraph({
 		};
 	}
 	const places = laid.current.places;
+	const pickSet = useMemo(() => new Set(picked), [picked]);
 	const near = useMemo(() => {
-		if (picked === null) {
+		if (pickSet.size === 0) {
 			return null;
 		}
-		const found = new Set([picked]);
+		const found = new Set(pickSet);
 		for (const link of links) {
-			if (link.source === picked) found.add(link.target);
-			if (link.target === picked) found.add(link.source);
+			if (pickSet.has(link.source)) found.add(link.target);
+			if (pickSet.has(link.target)) found.add(link.source);
 		}
 		return found;
-	}, [links, picked]);
+	}, [links, pickSet]);
+	const dragged = useRef<Set<string> | null>(null);
+	useShortcut("clearExpertPicks", () => onPick([]), picked.length > 0);
 	const flowNodes = useMemo(
 		(): Node<DotData, "dot">[] =>
 			nodes.map((node) => {
@@ -316,11 +320,11 @@ export function ExpertiseGraph({
 						...node,
 						diameter,
 						faded: near !== null && !near.has(node.id),
-						picked: node.id === picked,
+						picked: pickSet.has(node.id),
 					},
 				};
 			}),
-		[nodes, places, near, picked],
+		[nodes, places, near, pickSet],
 	);
 	const flowEdges = useMemo(
 		(): Edge[] =>
@@ -329,7 +333,7 @@ export function ExpertiseGraph({
 					near === null ||
 					(near.has(link.source) &&
 						near.has(link.target) &&
-						(link.source === picked || link.target === picked));
+						(pickSet.has(link.source) || pickSet.has(link.target)));
 				return {
 					id: link.id,
 					source: link.source,
@@ -342,7 +346,7 @@ export function ExpertiseGraph({
 					},
 				};
 			}),
-		[links, near, picked],
+		[links, near, pickSet],
 	);
 	return (
 		<section
@@ -359,12 +363,44 @@ export function ExpertiseGraph({
 						nodeTypes={nodeTypes}
 						nodesDraggable={false}
 						nodesConnectable={false}
-						elementsSelectable={false}
+						elementsSelectable
+						selectionKeyCode="Shift"
+						multiSelectionKeyCode={null}
+						selectNodesOnDrag={false}
+						onSelectionStart={() => {
+							dragged.current = new Set();
+						}}
+						onNodesChange={(changes) => {
+							const set = dragged.current;
+							if (set === null) return;
+							for (const change of changes) {
+								if (change.type !== "select") continue;
+								if (change.selected) set.add(change.id);
+								else set.delete(change.id);
+							}
+						}}
+						onSelectionEnd={() => {
+							const set = dragged.current;
+							dragged.current = null;
+							if (set !== null && set.size > 0) {
+								onPick([...new Set([...picked, ...set])]);
+							}
+						}}
 						zoomOnDoubleClick={false}
-						onNodeClick={(_event, node) =>
-							onPick(node.id === picked ? null : node.id)
-						}
-						onPaneClick={() => onPick(null)}
+						onNodeClick={(event, node) => {
+							if (event.shiftKey) {
+								onPick(
+									pickSet.has(node.id)
+										? picked.filter((id) => id !== node.id)
+										: [...picked, node.id],
+								);
+								return;
+							}
+							onPick(
+								picked.length === 1 && picked[0] === node.id ? [] : [node.id],
+							);
+						}}
+						onPaneClick={() => onPick([])}
 						minZoom={0.05}
 						fitView
 						fitViewOptions={{ padding: 0.1 }}
