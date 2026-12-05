@@ -7,7 +7,7 @@ const storedPerson = z.object({
 	id: z.string(),
 	name: z.string(),
 	role: nullable,
-	team: nullable,
+	teams: z.array(z.string()).default([]),
 	slack_id: nullable,
 	left_at: nullable,
 });
@@ -87,7 +87,8 @@ export type ExpertPerson = {
 	id: string;
 	name: string;
 	role: string | null;
-	team: string | null;
+	/** Every team of the person, in the order the directory gives them. */
+	teams: string[];
 	slackId: string | null;
 	/** True when the person left the company. */
 	left: boolean;
@@ -379,7 +380,7 @@ export function expertiseContent(graph: ExpertiseGraph): ExpertiseContent {
 			id: person.id,
 			name: person.name,
 			role: person.role,
-			team: person.team,
+			teams: person.teams,
 			slackId: person.slack_id,
 			left: person.left_at !== null,
 			score: personScores.get(person.id) ?? 0,

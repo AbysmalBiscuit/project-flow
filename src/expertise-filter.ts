@@ -94,11 +94,7 @@ export function keepsRelation(
 
 /** The teams of the people, in name order. */
 export function teamsOf(page: ExpertisePage): string[] {
-	const teams = new Set(
-		page.people.flatMap((person) =>
-			person.team === null ? [] : [person.team],
-		),
-	);
+	const teams = new Set(page.people.flatMap((person) => person.teams));
 	return [...teams].sort((a, b) => a.localeCompare(b));
 }
 
@@ -108,7 +104,7 @@ export function keepsTeam(
 	teams: readonly string[],
 ): boolean {
 	if (teams.length === 0) return true;
-	return person.team !== null && teams.includes(person.team);
+	return person.teams.some((team) => teams.includes(team));
 }
 
 /** The people and topics that match the search, or null when the search is empty. */

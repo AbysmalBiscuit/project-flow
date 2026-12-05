@@ -5,6 +5,7 @@ import { hub } from "../support/factory.ts";
 import {
 	graph,
 	pageWhere,
+	person,
 	postJson,
 	served,
 	serveExpertise,
@@ -29,10 +30,10 @@ test("the graph gives each person and topic with its score, the links of people 
 		expect(page.factory).toBe("work hub");
 		expect(page.fetchedAt).not.toBeNull();
 		expect(
-			page.people.map((item) => [item.name, item.team, item.score]),
+			page.people.map((item) => [item.name, item.teams, item.score]),
 		).toEqual([
-			["Ann", "eng", 1],
-			["Bo", "lab", 0],
+			["Ann", ["eng"], 1],
+			["Bo", ["lab"], 0],
 		]);
 		expect(page.topics.map((item) => [item.name, item.score])).toEqual([
 			["eng", 0],
@@ -81,6 +82,28 @@ test("the graph gives each person and topic with its score, the links of people 
 				mergedCount: 0,
 				keptCount: 3,
 			},
+		]);
+	} finally {
+		await app.stop();
+	}
+});
+
+test("a person gives each team of their teams list", async () => {
+	const app = await serveExpertise({
+		...hub,
+		"/expertise/graph": {
+			...graph,
+			people: [
+				person("p1", "Ann", ["software", "automation"]),
+				person("p2", "Bo", []),
+			],
+		},
+	});
+	try {
+		const page = await pageWhere(app.base, served);
+		expect(page.people.map((item) => [item.name, item.teams])).toEqual([
+			["Ann", ["software", "automation"]],
+			["Bo", []],
 		]);
 	} finally {
 		await app.stop();

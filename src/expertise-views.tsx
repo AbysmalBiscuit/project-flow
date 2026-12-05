@@ -60,11 +60,7 @@ const share = (value: number, largest: number) =>
 
 /** The index of each team, in name order, so a team keeps its colour between the views. */
 function teamTones(people: readonly ExpertPerson[]): Map<string, number> {
-	const teams = [
-		...new Set(
-			people.flatMap((person) => (person.team === null ? [] : [person.team])),
-		),
-	].sort();
+	const teams = [...new Set(people.flatMap((person) => person.teams))].sort();
 	return new Map(teams.map((team, index) => [team, index]));
 }
 
@@ -77,11 +73,14 @@ function personGraphNode(
 	return {
 		id: personNode(person.id),
 		label: person.name,
-		meta: person.team,
+		meta: person.teams.length === 0 ? null : person.teams.join(", "),
 		kind: "person",
 		size: share(person.score, largest),
-		tone: person.team === null ? null : (tones.get(person.team) ?? null),
-		...(grouped ? { group: person.team } : {}),
+		tone:
+			person.teams[0] === undefined
+				? null
+				: (tones.get(person.teams[0]) ?? null),
+		...(grouped ? { groups: person.teams } : {}),
 	};
 }
 
@@ -496,7 +495,7 @@ export function TopicsView({
 			meta: null,
 			kind: "topic",
 			size: share(topic.score, largestTopic),
-			...(grouped ? { group: topLevelOf(topic.name, parents) } : {}),
+			...(grouped ? { groups: [topLevelOf(topic.name, parents)] } : {}),
 			tone: null,
 		}));
 		const parentLinks = topics.flatMap((topic): GraphLink[] => {

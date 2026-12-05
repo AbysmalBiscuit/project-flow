@@ -13,8 +13,8 @@ import type { Point } from "./graph-core.ts";
 export type ForceNode = {
 	id: string;
 	radius: number;
-	/** Nodes of one group are pulled towards one point. */
-	group?: string | null;
+	/** The groups the layout pulls the node towards; a node in several groups sits between them. */
+	groups?: readonly string[];
 };
 
 /** A link that pulls its ends together; a `strength` of 1 pulls hardest. */
@@ -38,8 +38,22 @@ export function forcePlaces(
 		.filter((link) => ids.has(link.source) && ids.has(link.target))
 		.map((link) => ({ ...link }));
 	const centres = groupCentres(nodes);
-	const centreOf = (datum: Datum): Point =>
-		(datum.group != null && centres.get(datum.group)) || { x: 0, y: 0 };
+	const pointsOf = (datum: Datum): Point[] =>
+		(datum.groups ?? []).flatMap((group) => {
+			const centre = centres.get(group);
+			return centre ? [centre] : [];
+		});
+	const targetOf = (datum: Datum): Point => {
+		const points = pointsOf(datum);
+		if (points.length === 0) return { x: 0, y: 0 };
+		const sum = points.reduce(
+			(total, point) => ({ x: total.x + point.x, y: total.y + point.y }),
+			{ x: 0, y: 0 },
+		);
+		return { x: sum.x / points.length, y: sum.y / points.length };
+	};
+	const pullOf = (datum: Datum): number =>
+		pointsOf(datum).length === 0 ? UNGROUPED_PULL : GROUPED_PULL;
 	forceSimulation(data)
 		.force(
 			"link",
@@ -53,22 +67,8 @@ export function forcePlaces(
 			"collide",
 			forceCollide<Datum>((datum) => datum.radius + 36),
 		)
-		.force(
-			"x",
-			forceX<Datum>((datum) => centreOf(datum).x).strength((datum) =>
-				datum.group != null && centres.has(datum.group)
-					? GROUPED_PULL
-					: UNGROUPED_PULL,
-			),
-		)
-		.force(
-			"y",
-			forceY<Datum>((datum) => centreOf(datum).y).strength((datum) =>
-				datum.group != null && centres.has(datum.group)
-					? GROUPED_PULL
-					: UNGROUPED_PULL,
-			),
-		)
+		.force("x", forceX<Datum>((datum) => targetOf(datum).x).strength(pullOf))
+		.force("y", forceY<Datum>((datum) => targetOf(datum).y).strength(pullOf))
 		.stop()
 		.tick(400);
 	return new Map(
@@ -78,11 +78,7 @@ export function forcePlaces(
 
 /** The point each group is pulled towards, spread evenly on one ring in first-seen order. */
 function groupCentres(nodes: readonly ForceNode[]): Map<string, Point> {
-	const groups = [
-		...new Set(
-			nodes.flatMap((node) => (node.group == null ? [] : [node.group])),
-		),
-	];
+	const groups = [...new Set(nodes.flatMap((node) => node.groups ?? []))];
 	const radius = Math.max(
 		GROUP_RING_MIN_RADIUS,
 		(GROUP_RING_UNIT * Math.sqrt(nodes.length)) / 2,
