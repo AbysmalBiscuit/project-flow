@@ -2,6 +2,8 @@ import "@xyflow/react/dist/style.css";
 
 import * as stylex from "@stylexjs/stylex";
 import {
+	Background,
+	BackgroundVariant,
 	type Edge,
 	Handle,
 	type Node,
@@ -10,9 +12,14 @@ import {
 	ReactFlow,
 	ReactFlowProvider,
 } from "@xyflow/react";
-import { useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 
+import { board } from "./board-styles.ts";
 import { forcePlaces } from "./expertise-layout.ts";
+import { LegendFrame } from "./graph-core-view.tsx";
+import { float, FloatPanel } from "./graph-float.tsx";
+import { GraphTools } from "./graph-pane.tsx";
+import { floatPanelLabel } from "./terms.ts";
 import {
 	colours,
 	measure,
@@ -26,7 +33,18 @@ import { clsx } from "./ui.ts";
 
 const styles = stylex.create({
 	pane: {
-		height: measure.diagramPane,
+		position: "relative",
+		display: "flex",
+		flexDirection: "column",
+		flex: "1 1 auto",
+		minHeight: 0,
+		height: "100%",
+	},
+	fill: {
+		position: "relative",
+		flex: "1 1 auto",
+		minHeight: 0,
+		height: "100%",
 	},
 	node: {
 		position: "relative",
@@ -73,6 +91,23 @@ const styles = stylex.create({
 		opacity: 0,
 		pointerEvents: "none",
 	},
+	legendDot: {
+		display: "inline-block",
+		flexShrink: 0,
+		width: `calc(${measure.dot} * 1.5)`,
+		height: `calc(${measure.dot} * 1.5)`,
+		borderWidth: measure.hairline,
+	},
+	legendLarge: {
+		width: `calc(${measure.dot} * 2.5)`,
+		height: `calc(${measure.dot} * 2.5)`,
+	},
+	legendSquare: {
+		borderRadius: radius.sm,
+	},
+	legendThick: {
+		height: `calc(${measure.hairline} * 3)`,
+	},
 });
 
 const tones = stylex.create({
@@ -106,6 +141,8 @@ export type GraphNode = {
 	size: number;
 	/** The index of the group colour, or null for none. */
 	tone: number | null;
+	/** The groups the layout pulls the node towards; a node in several groups sits between them. */
+	groups?: readonly string[];
 };
 
 export type GraphLink = {
@@ -122,6 +159,49 @@ type DotData = GraphNode & {
 	picked: boolean;
 	diameter: number;
 };
+
+export function LegendSample({
+	shape,
+	tone,
+}: {
+	shape:
+		| "person"
+		| "personLarge"
+		| "topic"
+		| "topicLarge"
+		| "line"
+		| "lineThick"
+		| "dashed";
+	tone?: number | null;
+}) {
+	if (shape === "line") {
+		return <span {...stylex.props(board.legendSwatch)} />;
+	}
+	if (shape === "lineThick") {
+		return <span {...stylex.props(board.legendSwatch, styles.legendThick)} />;
+	}
+	if (shape === "dashed") {
+		return (
+			<span {...stylex.props(board.legendSwatch, board.legendSwatchDone)} />
+		);
+	}
+	const isTopic = shape === "topic" || shape === "topicLarge";
+	const isLarge = shape === "personLarge" || shape === "topicLarge";
+	return (
+		<span
+			{...stylex.props(
+				styles.dot,
+				styles.legendDot,
+				isLarge && styles.legendLarge,
+				isTopic && styles.topic,
+				isTopic && styles.legendSquare,
+				!isTopic &&
+					typeof tone === "number" &&
+					toneList[tone % toneList.length],
+			)}
+		/>
+	);
+}
 
 function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
 	return (
@@ -165,22 +245,27 @@ const diameterOf = (node: GraphNode) =>
 
 /** A force graph of people and topics. A pick fades each node that no link joins to the picked node. */
 export function ExpertiseGraph({
+	id = "expertise-graph",
 	nodes,
 	links,
 	picked,
 	onPick,
 	label,
+	legend,
 }: {
+	id?: string;
 	nodes: readonly GraphNode[];
 	links: readonly GraphLink[];
 	picked: string | null;
 	onPick: (id: string | null) => void;
 	label: string;
+	legend?: ReactNode;
 }) {
 	const shape = useMemo(
 		() =>
 			JSON.stringify([
 				nodes.map((node) => node.id),
+				nodes.map((node) => node.groups ?? []),
 				links.map((link) => [link.source, link.target]),
 			]),
 		[nodes, links],
@@ -193,7 +278,11 @@ export function ExpertiseGraph({
 		laid.current = {
 			shape,
 			places: forcePlaces(
-				nodes.map((node) => ({ id: node.id, radius: diameterOf(node) / 2 })),
+				nodes.map((node) => ({
+					id: node.id,
+					radius: diameterOf(node) / 2,
+					groups: node.groups ?? [],
+				})),
 				links.map((link) => ({
 					source: link.source,
 					target: link.target,
@@ -256,25 +345,59 @@ export function ExpertiseGraph({
 		[links, near, picked],
 	);
 	return (
-		<section className={clsx(cards.graph, styles.pane)} aria-label={label}>
+		<section
+			id={id}
+			className={clsx(cards.graph, styles.pane)}
+			aria-label={label}
+		>
 			<ReactFlowProvider>
-				<ReactFlow
-					nodes={flowNodes}
-					edges={flowEdges}
-					nodeTypes={nodeTypes}
-					nodesDraggable={false}
-					nodesConnectable={false}
-					elementsSelectable={false}
-					zoomOnDoubleClick={false}
-					onNodeClick={(_event, node) =>
-						onPick(node.id === picked ? null : node.id)
-					}
-					onPaneClick={() => onPick(null)}
-					minZoom={0.05}
-					fitView
-					fitViewOptions={{ padding: 0.1 }}
-					proOptions={{ hideAttribution: true }}
-				/>
+				<div className={clsx(board.graphPane, styles.fill)}>
+					<ReactFlow
+						key={shape}
+						nodes={flowNodes}
+						edges={flowEdges}
+						nodeTypes={nodeTypes}
+						nodesDraggable={false}
+						nodesConnectable={false}
+						elementsSelectable={false}
+						zoomOnDoubleClick={false}
+						onNodeClick={(_event, node) =>
+							onPick(node.id === picked ? null : node.id)
+						}
+						onPaneClick={() => onPick(null)}
+						minZoom={0.05}
+						fitView
+						fitViewOptions={{ padding: 0.1 }}
+						proOptions={{ hideAttribution: true }}
+					>
+						<Background variant={BackgroundVariant.Dots} gap={18} />
+					</ReactFlow>
+					{legend === undefined ? null : (
+						<div className={clsx(float.overlay)} data-graph-overlay="">
+							<LegendFrame id={`${id}-legend`} label={label}>
+								{legend}
+							</LegendFrame>
+						</div>
+					)}
+					<div className={clsx(float.corner)}>
+						<FloatPanel
+							id="graph-controls"
+							label={floatPanelLabel.controls}
+							icon="sliders"
+							grow="up"
+							pin="first"
+						>
+							<div className={clsx(float.group)}>
+								<GraphTools
+									probeId={`${id}-viewport`}
+									fitId={`${id}-fit`}
+									scope={`#${id}`}
+									fitOptions={() => ({ padding: 0.1 })}
+								/>
+							</div>
+						</FloatPanel>
+					</div>
+				</div>
 			</ReactFlowProvider>
 		</section>
 	);

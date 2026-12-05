@@ -357,7 +357,9 @@ export function PersonCard({
 			head={
 				<>
 					{person.left ? <Pill>{expertiseCopy.left}</Pill> : null}
-					{person.team === null ? null : <Pill>{person.team}</Pill>}
+					{person.teams.map((team) => (
+						<Pill key={team}>{team}</Pill>
+					))}
 					{person.role === null ? null : <Pill>{person.role}</Pill>}
 				</>
 			}

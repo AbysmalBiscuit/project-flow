@@ -234,6 +234,7 @@ export const frame = stylex.create({
 		minHeight: 0,
 		minWidth: 0,
 		overflow: "auto",
+		scrollbarGutter: "stable",
 		maxWidth: "none",
 		width: "100%",
 		margin: 0,

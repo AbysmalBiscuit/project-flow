@@ -12,12 +12,12 @@ import {
 	serve,
 } from "../support/factory.ts";
 
-export const person = (id: string, name: string, team: string | null) => ({
+export const person = (id: string, name: string, teams: string[]) => ({
 	id,
 	directory_id: `d-${id}`,
 	name,
 	role: null,
-	team,
+	teams,
 	slack_id: `U-${id}`,
 	email: null,
 	github_login: null,
@@ -68,7 +68,7 @@ export const interaction = (
 });
 
 export const graph: ExpertiseGraphReply = {
-	people: [person("p1", "Ann", "eng"), person("p2", "Bo", "lab")],
+	people: [person("p1", "Ann", ["eng"]), person("p2", "Bo", ["lab"])],
 	topics: [
 		{ name: "eng", parent: null, description: null },
 		{ name: "eng/infra", parent: "eng", description: "Servers and deploys" },

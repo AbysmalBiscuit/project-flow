@@ -1,4 +1,3 @@
-import { Segment } from "./segment.tsx";
 import { TextInput } from "./text-input.tsx";
 import "@xyflow/react/dist/style.css";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -21,6 +20,7 @@ import { ClearFocusButton } from "./focus-controls.tsx";
 import { shownSeeds, useFocusView } from "./focus.ts";
 import { graphEdges, graphTickets, projectNodeId } from "./graph-flow.ts";
 import { openUnlinkedPr } from "./open-unlinked-pr.ts";
+import { ToolbarHeader, ViewSegments } from "./page-toolbar.tsx";
 import { TicketPanel } from "./panel.tsx";
 import { RefreshButton } from "./poll-freshness.tsx";
 import {
@@ -327,99 +327,91 @@ export function Page() {
 							board.pageTop,
 						)}
 					>
-						<div className={clsx(board.head, projectHeaderLayout.head)}>
-							<div className={clsx(board.identity)}>
-								<h1 className={clsx(board.name)}>{report.name}</h1>
-								<p className={clsx(board.counts)}>{countLine(report)}</p>
-							</div>
-							<div className={clsx(board.toolbar, projectHeaderLayout.toolbar)}>
-								<ClearFiltersButton
-									report={report}
-									view={settings}
-									onClear={() => saveView(clearedView(settings, report.lanes))}
-								/>
-								{ticketFocus.focus.size === 0 ? null : (
-									<ClearFocusButton onClear={ticketFocus.clear} />
-								)}
-								<RefreshButton
-									id="project-refresh"
-									queryKey={pageQuery.project(name, "all").queryKey}
-									refreshing={
-										polling || reportQuery.isFetching || refresh.isPending
-									}
-									onRefresh={() => refresh.mutate()}
-								/>
-								<TextInput
-									id="project-search"
-									width={projectHeaderLayout.find}
-									type="search"
-									icon="search"
-									aria-label="Search"
-									placeholder="Search"
-									value={settings.search}
-									onChange={(event) =>
-										saveView(
-											{ ...settings, search: event.target.value },
-											undefined,
-											searchSaveDelayMs,
-										)
-									}
-								/>
-								<TicketFilterMenu
-									report={report}
-									view={settings}
-									open={filterOpen}
-									onOpen={setFilterOpen}
-									onChange={saveView}
-								/>
-								<RunFilterMenu
-									report={fullReport ?? report}
-									view={settings}
-									open={runFilterOpen}
-									onOpen={setRunFilterOpen}
-									onChange={saveView}
-								/>
-								<Dropdown
-									id="project-group"
-									label="Group by"
-									icon={Group}
-									style={headerControlStyle.control}
-									steadyWidth
-									value={
-										view === "graph"
-											? graphGroupBy(settings)
-											: boardGroupBy(settings)
-									}
-									choices={groupByKeys.map((id) => ({
-										id,
-										label: `Group by ${groupByLabel[id]}`,
-									}))}
-									onChange={(id) => {
-										if (isGroupBy(id)) {
-											groupBySavedRef.current = true;
-											saveView({ ...settings, groupBy: id });
+						<ToolbarHeader
+							title={report.name}
+							subtitle={countLine(report)}
+							views={
+								<ViewSegments
+									views={views}
+									view={view}
+									onView={(id) => {
+										if (!isPageView(id)) {
+											return;
 										}
+										saveView({ ...settings, lastView: id }, id);
 									}}
 								/>
-								<fieldset className={clsx(headerControlStyle.group)}>
-									<legend className={clsx(frame.visuallyHidden)}>Views</legend>
-									{views.map((item) => (
-										<Segment
-											key={item.id}
-											id={`view-${item.id}`}
-											label={item.label}
-											on={view === item.id}
-											onClick={() => {
-												if (!isPageView(item.id)) {
-													return;
-												}
-												saveView({ ...settings, lastView: item.id }, item.id);
-											}}
-										/>
-									))}
-								</fieldset>
-							</div>
-						</div>
+							}
+						>
+							<ClearFiltersButton
+								report={report}
+								view={settings}
+								onClear={() => saveView(clearedView(settings, report.lanes))}
+							/>
+							{ticketFocus.focus.size === 0 ? null : (
+								<ClearFocusButton onClear={ticketFocus.clear} />
+							)}
+							<RefreshButton
+								id="project-refresh"
+								queryKey={pageQuery.project(name, "all").queryKey}
+								refreshing={
+									polling || reportQuery.isFetching || refresh.isPending
+								}
+								onRefresh={() => refresh.mutate()}
+							/>
+							<TextInput
+								id="project-search"
+								width={projectHeaderLayout.find}
+								type="search"
+								icon="search"
+								aria-label="Search"
+								placeholder="Search"
+								value={settings.search}
+								onChange={(event) =>
+									saveView(
+										{ ...settings, search: event.target.value },
+										undefined,
+										searchSaveDelayMs,
+									)
+								}
+							/>
+							<TicketFilterMenu
+								report={report}
+								view={settings}
+								open={filterOpen}
+								onOpen={setFilterOpen}
+								onChange={saveView}
+							/>
+							<RunFilterMenu
+								report={fullReport ?? report}
+								view={settings}
+								open={runFilterOpen}
+								onOpen={setRunFilterOpen}
+								onChange={saveView}
+							/>
+							<Dropdown
+								id="project-group"
+								label="Group by"
+								icon={Group}
+								style={headerControlStyle.control}
+								steadyWidth
+								value={
+									view === "graph"
+										? graphGroupBy(settings)
+										: boardGroupBy(settings)
+								}
+								choices={groupByKeys.map((id) => ({
+									id,
+									label: `Group by ${groupByLabel[id]}`,
+								}))}
+								onChange={(id) => {
+									if (isGroupBy(id)) {
+										groupBySavedRef.current = true;
+										saveView({ ...settings, groupBy: id });
+									}
+								}}
+							/>
+						</ToolbarHeader>
 						{counts === undefined || counts.error === null ? null : (
 							<p id="project-error" className={clsx(shell.stale)}>
 								{counts.error}

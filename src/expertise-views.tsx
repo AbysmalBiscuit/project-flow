@@ -1,11 +1,22 @@
-import { useMemo, useState } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { useMemo } from "react";
 
-import { Button } from "./button.tsx";
+import { board } from "./board-styles.ts";
 import { PersonCard, type Picked, TopicCard } from "./expertise-cards.tsx";
+import {
+	type ExpertiseFilter,
+	filterCount,
+	keepsRelation,
+	keepsTeam,
+	reachesMinScore,
+	searchMatches,
+	upTo,
+} from "./expertise-filter.ts";
 import {
 	ExpertiseGraph,
 	type GraphLink,
 	type GraphNode,
+	LegendSample,
 } from "./expertise-graph.tsx";
 import type {
 	ExpertisePage,
@@ -15,8 +26,6 @@ import type {
 } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
-import { listDetail } from "./list-detail-styles.ts";
-import { Select } from "./select.tsx";
 import { clsx } from "./ui.ts";
 
 export type { Picked };
@@ -25,12 +34,6 @@ export type { Picked };
 function withLeftOff(page: ExpertisePage, personId: string): boolean {
 	return page.people.find((person) => person.id === personId)?.left !== true;
 }
-
-/** The strongest links that the people graph draws for each person. */
-const linksPerPerson = 4;
-
-/** The topics that the topic graph draws besides the top-level topics, or the topics under a picked top-level topic. */
-const shownTopics = 40;
 
 /** The people that the topic graph draws for each topic. */
 const peoplePerTopic = 3;
@@ -57,11 +60,7 @@ const share = (value: number, largest: number) =>
 
 /** The index of each team, in name order, so a team keeps its colour between the views. */
 function teamTones(people: readonly ExpertPerson[]): Map<string, number> {
-	const teams = [
-		...new Set(
-			people.flatMap((person) => (person.team === null ? [] : [person.team])),
-		),
-	].sort();
+	const teams = [...new Set(people.flatMap((person) => person.teams))].sort();
 	return new Map(teams.map((team, index) => [team, index]));
 }
 
@@ -69,14 +68,19 @@ function personGraphNode(
 	person: ExpertPerson,
 	largest: number,
 	tones: Map<string, number>,
+	grouped: boolean,
 ): GraphNode {
 	return {
 		id: personNode(person.id),
 		label: person.name,
-		meta: person.team,
+		meta: person.teams.length === 0 ? null : person.teams.join(", "),
 		kind: "person",
 		size: share(person.score, largest),
-		tone: person.team === null ? null : (tones.get(person.team) ?? null),
+		tone:
+			person.teams[0] === undefined
+				? null
+				: (tones.get(person.teams[0]) ?? null),
+		...(grouped ? { groups: person.teams } : {}),
 	};
 }
 
@@ -96,7 +100,7 @@ function Detail({
 			? page.topics.find((item) => item.name === picked.id)
 			: undefined;
 	return (
-		<div className={clsx(listDetail.sticky)}>
+		<div className={clsx(styles.detail)}>
 			{picked === null ? (
 				<p className={clsx(styles.note)}>{empty}</p>
 			) : picked.kind === "person" ? (
@@ -122,7 +126,7 @@ function strongestLinks(
 	for (const link of ranked) {
 		for (const person of [link.first, link.second]) {
 			const count = counts.get(person) ?? 0;
-			if (count < perPerson) {
+			if (perPerson < 0 || count < perPerson) {
 				kept.add(link);
 			}
 		}
@@ -134,34 +138,158 @@ function strongestLinks(
 	return [...kept];
 }
 
+const legendStyles = stylex.create({
+	wrap: { flexWrap: "wrap" },
+});
+
+function PeopleLegend({ teams }: { teams: { name: string; tone: number }[] }) {
+	const { legend } = expertiseCopy;
+	return (
+		<>
+			<ul className={clsx(board.legendRow)}>
+				<li className={clsx(board.legendItem)}>
+					<LegendSample shape="person" />
+					{legend.person}
+				</li>
+			</ul>
+			{teams.length === 0 ? null : (
+				<>
+					<p className={clsx(board.legendNote)}>{legend.team}</p>
+					<ul {...stylex.props(board.legendRow, legendStyles.wrap)}>
+						{teams.map((team) => (
+							<li key={team.name} className={clsx(board.legendItem)}>
+								<LegendSample shape="person" tone={team.tone} />
+								{team.name}
+							</li>
+						))}
+					</ul>
+				</>
+			)}
+			<p className={clsx(board.legendNote, board.legendEdge)}>
+				<LegendSample shape="person" />
+				<LegendSample shape="personLarge" />
+				{legend.score}
+			</p>
+			<p className={clsx(board.legendNote, board.legendEdge)}>
+				<LegendSample shape="line" />
+				<LegendSample shape="lineThick" />
+				{legend.interact}
+			</p>
+		</>
+	);
+}
+
+function TopicsLegend({ withPeople }: { withPeople: boolean }) {
+	const { legend } = expertiseCopy;
+	return (
+		<>
+			<ul className={clsx(board.legendRow)}>
+				<li className={clsx(board.legendItem)}>
+					<LegendSample shape="topic" />
+					{legend.topic}
+				</li>
+				{withPeople ? (
+					<li className={clsx(board.legendItem)}>
+						<LegendSample shape="person" />
+						{legend.person}
+					</li>
+				) : null}
+			</ul>
+			<p className={clsx(board.legendNote, board.legendEdge)}>
+				<LegendSample shape="topic" />
+				<LegendSample shape="topicLarge" />
+				{legend.summed}
+			</p>
+			<p className={clsx(board.legendNote, board.legendEdge)}>
+				<LegendSample shape="dashed" />
+				{legend.parent}
+			</p>
+			{withPeople ? (
+				<p className={clsx(board.legendNote, board.legendEdge)}>
+					<LegendSample shape="line" />
+					<LegendSample shape="lineThick" />
+					{legend.knows}
+				</p>
+			) : null}
+		</>
+	);
+}
+
 /** Who works with whom: one node for each person, and the strongest interaction links of each person. */
 export function PeopleView({
 	page,
 	picked,
 	onPick,
+	filter,
+	grouped,
 }: {
 	page: ExpertisePage;
 	picked: Picked;
 	onPick: (picked: Picked) => void;
+	filter: ExpertiseFilter;
+	grouped: boolean;
 }) {
-	const [withLeft, setWithLeft] = useState(false);
-	const leftCount = page.people.filter((person) => person.left).length;
-	const { nodes, links } = useMemo(() => {
+	const { nodes, links, teams } = useMemo(() => {
 		const linked = new Set(
 			page.personLinks.flatMap((link) => [link.first, link.second]),
 		);
-		const people = page.people.filter(
-			(person) =>
-				(withLeft || !person.left) &&
-				(person.score > 0 || linked.has(person.id)),
+		const hits = searchMatches(page, filter.search);
+		const topPerson = Math.max(
+			0,
+			...page.people
+				.filter((person) => filter.withLeft || !person.left)
+				.map((person) => person.score),
 		);
-		const shown = new Set(people.map((person) => person.id));
+		const candidates = page.people.filter(
+			(person) =>
+				(filter.withLeft || !person.left) &&
+				(person.score > 0 || linked.has(person.id)) &&
+				reachesMinScore(person.score, topPerson, filter.minScore),
+		);
+		const related =
+			filter.relations.length === 0
+				? null
+				: new Set(
+						page.topicLinks
+							.filter((link) => keepsRelation(link, filter.relations))
+							.map((link) => link.person),
+					);
+		const shown = new Set(
+			candidates
+				.filter(
+					(person) =>
+						keepsTeam(person, filter.teams) &&
+						(related === null || related.has(person.id)),
+				)
+				.map((person) => person.id),
+		);
+		const matchingPairs = strongestLinks(
+			page.personLinks,
+			shown,
+			filter.linksPerPerson,
+		);
+		const pairs =
+			hits === null
+				? matchingPairs
+				: matchingPairs.filter(
+						(link) =>
+							hits.people.has(link.first) || hits.people.has(link.second),
+					);
+		const ends = new Set(pairs.flatMap((link) => [link.first, link.second]));
+		const people = candidates.filter(
+			(person) =>
+				shown.has(person.id) &&
+				(hits === null || hits.people.has(person.id) || ends.has(person.id)),
+		);
 		const largest = Math.max(0, ...people.map((person) => person.score));
 		const tones = teamTones(page.people);
-		const pairs = strongestLinks(page.personLinks, shown, linksPerPerson);
 		const strongest = Math.max(0, ...pairs.map((link) => link.score));
+		const teams = [...tones].map(([name, tone]) => ({ name, tone }));
 		return {
-			nodes: people.map((person) => personGraphNode(person, largest, tones)),
+			nodes: people.map((person) =>
+				personGraphNode(person, largest, tones, grouped),
+			),
+			teams,
 			links: pairs.map((link): GraphLink => ({
 				id: `${link.first}-${link.second}`,
 				source: personNode(link.first),
@@ -170,44 +298,34 @@ export function PeopleView({
 				dashed: false,
 			})),
 		};
-	}, [page, withLeft]);
-	const tools =
-		leftCount === 0 ? null : (
-			<div className={clsx(styles.tools)}>
-				<Button
-					label={expertiseCopy.showLeft(leftCount)}
-					pressed={withLeft}
-					onClick={() => setWithLeft(!withLeft)}
-				/>
-			</div>
-		);
+	}, [page, filter, grouped]);
 	if (nodes.length === 0) {
 		return (
-			<>
-				{tools}
-				<p className={clsx(styles.note)}>{expertiseCopy.noPeople}</p>
-			</>
+			<p className={clsx(styles.note)}>
+				{filter.search.trim() === "" && filterCount(filter) === 0
+					? expertiseCopy.noPeople
+					: expertiseCopy.noMatch}
+			</p>
 		);
 	}
 	return (
-		<>
-			{tools}
-			<div className={clsx(styles.split)}>
-				<ExpertiseGraph
-					nodes={nodes}
-					links={links}
-					picked={nodeOf(picked)}
-					onPick={(node) => onPick(pickedOf(node))}
-					label={expertiseCopy.views.people}
-				/>
-				<Detail
-					page={page}
-					picked={picked}
-					empty={expertiseCopy.pickPerson}
-					onPick={onPick}
-				/>
-			</div>
-		</>
+		<div className={clsx(styles.split)}>
+			<ExpertiseGraph
+				id="expertise-people"
+				nodes={nodes}
+				links={links}
+				picked={nodeOf(picked)}
+				onPick={(node) => onPick(pickedOf(node))}
+				label={expertiseCopy.views.people}
+				legend={<PeopleLegend teams={teams} />}
+			/>
+			<Detail
+				page={page}
+				picked={picked}
+				empty={expertiseCopy.pickPerson}
+				onPick={onPick}
+			/>
+		</div>
 	);
 }
 
@@ -251,65 +369,122 @@ function shownAncestor(
 	return null;
 }
 
+/** The top-level ancestor of `name`, or `name` itself when it has no parent. */
+function topLevelOf(
+	name: string,
+	parents: ReadonlyMap<string, string | null>,
+): string {
+	const seen = new Set([name]);
+	let top = name;
+	for (
+		let parent = parents.get(name) ?? null;
+		parent !== null && !seen.has(parent);
+		parent = parents.get(parent) ?? null
+	) {
+		seen.add(parent);
+		top = parent;
+	}
+	return top;
+}
+
 /** Who knows what: topics under their parents, and each person on the topics they know. */
 export function TopicsView({
 	page,
 	picked,
 	onPick,
-	root,
-	onRoot,
+	filter,
+	grouped,
 }: {
 	page: ExpertisePage;
 	picked: Picked;
 	onPick: (picked: Picked) => void;
-	root: string | null;
-	onRoot: (root: string | null) => void;
+	filter: ExpertiseFilter;
+	grouped: boolean;
 }) {
-	const roots = useMemo(
-		() =>
-			page.topics
-				.filter((topic) => topic.parent === null)
-				.map((topic) => topic.name)
-				.sort(),
-		[page],
-	);
 	const { nodes, links } = useMemo(() => {
-		const scored = page.topics.filter((topic) => topic.score > 0);
-		const candidates =
-			root === null
-				? scored
-				: scored.filter((topic) =>
-						topicsUnder(page.topics, root).has(topic.name),
-					);
-		const heads = page.topics.filter((topic) =>
-			root === null ? topic.parent === null : topic.name === root,
+		const { root, withPeople } = filter;
+		const hits = searchMatches(page, filter.search);
+		const relationLinks = page.topicLinks.filter((link) =>
+			keepsRelation(link, filter.relations),
+		);
+		const matching =
+			hits === null
+				? null
+				: new Set([
+						...hits.topics,
+						...relationLinks
+							.filter((link) => hits.people.has(link.person))
+							.map((link) => link.topic),
+					]);
+		const underRoot = root === null ? null : topicsUnder(page.topics, root);
+		const inScope = (name: string) =>
+			(underRoot === null || underRoot.has(name)) &&
+			(matching === null || matching.has(name));
+		const heads = page.topics.filter(
+			(topic) =>
+				(root === null ? topic.parent === null : topic.name === root) &&
+				(matching === null || matching.has(topic.name)),
+		);
+		const topTopic = Math.max(0, ...page.topics.map((topic) => topic.score));
+		const reachesTopic = (topic: ExpertTopic) =>
+			reachesMinScore(topic.score, topTopic, filter.minScore);
+		const candidates = page.topics.filter(
+			(topic) => topic.score > 0 && inScope(topic.name) && reachesTopic(topic),
 		);
 		const topics = [
-			...heads,
-			...candidates
-				.filter((topic) => !heads.includes(topic))
-				.toSorted((left, right) => right.score - left.score)
-				.slice(0, shownTopics),
+			...(filter.topicCount === 0 ? [] : heads.filter(reachesTopic)),
+			...upTo(
+				candidates
+					.filter((topic) => !heads.includes(topic))
+					.toSorted((left, right) => right.score - left.score),
+				filter.topicCount,
+			),
 		];
 		const shown = new Set(topics.map((topic) => topic.name));
 		const parents = new Map(
 			page.topics.map((topic) => [topic.name, topic.parent]),
 		);
-		const knowing = [
-			...Map.groupBy(
-				page.topicLinks.filter(
-					(link) => shown.has(link.topic) && link.score > 0,
-				),
-				(link) => link.topic,
-			).values(),
-		].flatMap((links) =>
-			links
-				.filter((link) => withLeftOff(page, link.person))
-				.toSorted((left, right) => right.score - left.score)
-				.slice(0, peoplePerTopic),
+		const topPerson = Math.max(0, ...page.people.map((person) => person.score));
+		const personScore = new Map(
+			page.people.map((person) => [person.id, person.score]),
 		);
-		const peopleIds = new Set(knowing.map((link) => link.person));
-		const people = page.people.filter((person) => peopleIds.has(person.id));
+		const personById = new Map(
+			page.people.map((person) => [person.id, person]),
+		);
+		const keptTeam = (personId: string) => {
+			const person = personById.get(personId);
+			return person === undefined || keepsTeam(person, filter.teams);
+		};
+		const visible = (personId: string) =>
+			keptTeam(personId) &&
+			(filter.withLeft || withLeftOff(page, personId)) &&
+			reachesMinScore(
+				personScore.get(personId) ?? 0,
+				topPerson,
+				filter.minScore,
+			);
+		const knowing = withPeople
+			? [
+					...Map.groupBy(
+						relationLinks.filter(
+							(link) =>
+								shown.has(link.topic) && link.score > 0 && visible(link.person),
+						),
+						(link) => link.topic,
+					).values(),
+				].flatMap((links) =>
+					links
+						.toSorted((left, right) => right.score - left.score)
+						.slice(0, peoplePerTopic),
+				)
+			: [];
+		const peopleIds = new Set([
+			...knowing.map((link) => link.person),
+			...(withPeople && hits !== null ? hits.people : []),
+		]);
+		const people = page.people.filter(
+			(person) => peopleIds.has(person.id) && visible(person.id),
+		);
 		const largestTopic = Math.max(0, ...topics.map((topic) => topic.score));
 		const largestPerson = Math.max(0, ...people.map((person) => person.score));
 		const strongest = Math.max(0, ...knowing.map((link) => link.score));
@@ -320,6 +495,7 @@ export function TopicsView({
 			meta: null,
 			kind: "topic",
 			size: share(topic.score, largestTopic),
+			...(grouped ? { groups: [topLevelOf(topic.name, parents)] } : {}),
 			tone: null,
 		}));
 		const parentLinks = topics.flatMap((topic): GraphLink[] => {
@@ -347,44 +523,38 @@ export function TopicsView({
 			nodes: [
 				...topicNodes,
 				...people.map((person) =>
-					personGraphNode(person, largestPerson, tones),
+					personGraphNode(person, largestPerson, tones, grouped),
 				),
 			],
 			links: [...parentLinks, ...knowLinks],
 		};
-	}, [page, root]);
+	}, [page, filter, grouped]);
+	if (nodes.length === 0) {
+		return (
+			<p className={clsx(styles.note)}>
+				{filter.search.trim() === "" && filterCount(filter) === 0
+					? expertiseCopy.noTopics
+					: expertiseCopy.noMatch}
+			</p>
+		);
+	}
 	return (
-		<>
-			<div className={clsx(styles.tools)}>
-				<Select
-					aria-label={expertiseCopy.topLevel}
-					value={root ?? ""}
-					options={[
-						{ value: "", label: expertiseCopy.allTopLevel },
-						...roots.map((name) => ({ value: name, label: name })),
-					]}
-					onChange={(next) => onRoot(next === "" ? null : next)}
-				/>
-			</div>
-			{nodes.length === 0 ? (
-				<p className={clsx(styles.note)}>{expertiseCopy.noTopics}</p>
-			) : (
-				<div className={clsx(styles.split)}>
-					<ExpertiseGraph
-						nodes={nodes}
-						links={links}
-						picked={nodeOf(picked)}
-						onPick={(node) => onPick(pickedOf(node))}
-						label={expertiseCopy.views.topics}
-					/>
-					<Detail
-						page={page}
-						picked={picked}
-						empty={expertiseCopy.pickTopic}
-						onPick={onPick}
-					/>
-				</div>
-			)}
-		</>
+		<div className={clsx(styles.split)}>
+			<ExpertiseGraph
+				id="expertise-topics"
+				nodes={nodes}
+				links={links}
+				picked={nodeOf(picked)}
+				onPick={(node) => onPick(pickedOf(node))}
+				label={expertiseCopy.views.topics}
+				legend={<TopicsLegend withPeople={filter.withPeople} />}
+			/>
+			<Detail
+				page={page}
+				picked={picked}
+				empty={expertiseCopy.pickTopic}
+				onPick={onPick}
+			/>
+		</div>
 	);
 }

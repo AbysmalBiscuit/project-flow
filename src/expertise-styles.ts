@@ -6,11 +6,27 @@ export const styles = stylex.create({
 	split: {
 		display: "grid",
 		gap: space.lg,
-		alignItems: "start",
+		alignItems: "stretch",
+		flex: "1 1 auto",
+		minHeight: 0,
 		gridTemplateColumns: {
 			default: "minmax(0, 2fr) minmax(0, 1fr)",
 			[media.phone]: "minmax(0, 1fr)",
 		},
+		gridTemplateRows: {
+			default: "minmax(0, 1fr)",
+			[media.phone]: "auto",
+		},
+	},
+	stage: {
+		display: "flex",
+		flexDirection: "column",
+		flex: "1 1 auto",
+		minHeight: 0,
+	},
+	detail: {
+		minHeight: 0,
+		overflowY: "auto",
 	},
 	stack: {
 		display: "flex",
