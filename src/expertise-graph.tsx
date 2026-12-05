@@ -10,7 +10,7 @@ import {
 	ReactFlow,
 	ReactFlowProvider,
 } from "@xyflow/react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { forcePlaces } from "./expertise-layout.ts";
 import {
@@ -177,9 +177,22 @@ export function ExpertiseGraph({
 	onPick: (id: string | null) => void;
 	label: string;
 }) {
-	const places = useMemo(
+	const shape = useMemo(
 		() =>
-			forcePlaces(
+			JSON.stringify([
+				nodes.map((node) => node.id),
+				links.map((link) => [link.source, link.target]),
+			]),
+		[nodes, links],
+	);
+	const laid = useRef<{
+		shape: string;
+		places: ReturnType<typeof forcePlaces>;
+	} | null>(null);
+	if (laid.current?.shape !== shape) {
+		laid.current = {
+			shape,
+			places: forcePlaces(
 				nodes.map((node) => ({ id: node.id, radius: diameterOf(node) / 2 })),
 				links.map((link) => ({
 					source: link.source,
@@ -187,8 +200,9 @@ export function ExpertiseGraph({
 					strength: link.weight,
 				})),
 			),
-		[nodes, links],
-	);
+		};
+	}
+	const places = laid.current.places;
 	const near = useMemo(() => {
 		if (picked === null) {
 			return null;

@@ -7,6 +7,8 @@ import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import { PeopleView, type Picked, TopicsView } from "./expertise-views.tsx";
 import { PageLoading } from "./loading.tsx";
+import { RefreshButton } from "./poll-freshness.tsx";
+import { useExpertiseRefresh } from "./queries-expertise.ts";
 import { pageQuery } from "./queries-page.ts";
 import { PageFrame } from "./shell.tsx";
 import { navLabel } from "./terms.ts";
@@ -21,21 +23,27 @@ const isView = (value: string | null): value is ExpertiseView =>
 	viewIds.some((id) => id === value);
 
 function Status({ page }: { page: ExpertisePage }) {
-	if (page.refused !== null) {
-		return (
-			<p className={clsx(styles.warn)}>
-				{expertiseCopy.refused(page.factory ?? "", page.refused)}
-			</p>
-		);
+	if (page.refreshing && page.factory === null) {
+		return <p className={clsx(styles.note)}>{expertiseCopy.refreshing}</p>;
 	}
-	if (page.factory === null) {
-		return (
-			<p className={clsx(styles.note)}>
-				{page.notServed ? expertiseCopy.notServed : expertiseCopy.unreachable}
-			</p>
-		);
+	const failure =
+		page.refused !== null
+			? expertiseCopy.refused(page.refusedBy ?? "", page.refused)
+			: page.notServed
+				? expertiseCopy.notServed
+				: page.unreachable
+					? expertiseCopy.unreachable
+					: null;
+	if (failure === null) {
+		return null;
 	}
-	return null;
+	return (
+		<p className={clsx(page.refused === null ? styles.note : styles.warn)}>
+			{page.factory === null
+				? failure
+				: `${failure} ${expertiseCopy.lastReadFailed}`}
+		</p>
+	);
 }
 
 export function Page() {
@@ -44,7 +52,10 @@ export function Page() {
 	const [picked, setPicked] = useState<Picked>(null);
 	const [root, setRoot] = useState<string | null>(null);
 	const expertise = useQuery(pageQuery.expertise);
+	const refresh = useExpertiseRefresh();
 	const page = expertise.data;
+	const fetchedAt =
+		page?.fetchedAt == null ? undefined : Date.parse(page.fetchedAt);
 	const views = [
 		{ id: "people", label: expertiseCopy.views.people },
 		{ id: "topics", label: expertiseCopy.views.topics },
@@ -62,6 +73,15 @@ export function Page() {
 			views={views}
 			view={view}
 			onView={(id) => setParam(id === "people" ? null : id)}
+			actions={
+				<RefreshButton
+					id="expertise-refresh"
+					queryKey={pageQuery.expertise.queryKey}
+					refreshing={page?.refreshing === true || refresh.isPending}
+					onRefresh={() => refresh.mutate()}
+					{...(fetchedAt === undefined ? {} : { fetchedAt })}
+				/>
+			}
 			wide
 		>
 			{page === undefined ? (

@@ -7,6 +7,7 @@ import type {
 	Ticket,
 	TrackerKind,
 } from "./domain.ts";
+import { type ExpertiseStore, expertiseStore } from "./expertise-store.ts";
 import type { ValidatorStore } from "./github.ts";
 import { gitlabHost, gitlabPullMark } from "./gitlab-pin.ts";
 import { mergeTickets } from "./poll-merge.ts";
@@ -116,6 +117,7 @@ export function sqliteStore(path: string): {
 	validators: ValidatorStore;
 	history: RunHistory;
 	saved: SavedInsightStore;
+	expertise: ExpertiseStore;
 	close: () => void;
 } {
 	const db = new Database(path);
@@ -203,6 +205,7 @@ export function sqliteStore(path: string): {
 	};
 	const history = runHistory(db, path);
 	const saved = savedInsights(db, history.prepares);
+	const expertise = expertiseStore(db);
 	db.onInsert = countSnapshotWrite;
 	db.onUpdate = countSnapshotWrite;
 	db.onDelete = countSnapshotWrite;
@@ -426,6 +429,7 @@ export function sqliteStore(path: string): {
 		},
 		history,
 		saved,
+		expertise,
 		close: () => {
 			history.close();
 			db.close();

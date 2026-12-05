@@ -46,11 +46,14 @@ export function pollPercent(progress: PollProgress): number {
 	return Math.round((progress.done / progress.total) * 100);
 }
 
-/** How fresh the data under `queryKey` is: the running poll's progress, else its age. */
-function useFreshness(queryKey: readonly unknown[]): string | null {
-	const age = usePollAge(queryFetchedAt(queryKey));
+/** How fresh the data under `queryKey` is: the running poll's progress, else its age. Data with its own `fetchedAt` gives only its age. */
+function useFreshness(
+	queryKey: readonly unknown[],
+	fetchedAt: number | undefined,
+): string | null {
+	const age = usePollAge(fetchedAt ?? queryFetchedAt(queryKey));
 	const progress = usePollProgress();
-	return progress === null
+	return progress === null || fetchedAt !== undefined
 		? age
 		: `${overviewControlLabel.updating} ${pollPercent(progress)}%`;
 }
@@ -61,13 +64,16 @@ export function RefreshButton({
 	queryKey,
 	refreshing,
 	onRefresh,
+	fetchedAt,
 }: {
 	id: string;
 	queryKey: readonly unknown[];
 	refreshing: boolean;
 	onRefresh: () => void;
+	/** When the server read the data from its source, for data that the main poll does not read. */
+	fetchedAt?: number;
 }): ReactNode {
-	const freshness = useFreshness(queryKey);
+	const freshness = useFreshness(queryKey, fetchedAt);
 	return (
 		<button
 			type="button"

@@ -12,6 +12,7 @@ import {
 	saveConfiguration,
 } from "./configuration.ts";
 import { eventStream } from "./event-stream.ts";
+import { expertiseCache } from "./expertise-cache.ts";
 import { expertiseRoutes } from "./expertise-routes.ts";
 import { factoriesRoutes } from "./factories-routes.ts";
 import { factoryReader } from "./factories.ts";
@@ -197,6 +198,12 @@ export async function start(options: StartOptions): Promise<Running> {
 		},
 		opened.history.knownPulls(),
 	);
+	const expertise = expertiseCache({
+		store: opened.expertise,
+		factories,
+		now: () => clock.now(),
+		author: () => configuration.slackMemberId || null,
+	});
 	const backends = buildBackends({
 		credentials: options.credentials,
 		env: options.env,
@@ -791,7 +798,10 @@ export async function start(options: StartOptions): Promise<Running> {
 					recordRuns,
 				}),
 				...memoriesRoutes({ factories }),
-				...expertiseRoutes({ factories }),
+				...expertiseRoutes({
+					cache: expertise,
+					author: () => configuration.slackMemberId || null,
+				}),
 				...replyRoutes({
 					trackerOf,
 					pollOptions,

@@ -43,6 +43,7 @@ const sectionOfKey: Partial<Record<keyof Configuration, SectionId>> = {
 	autoMerge: "review",
 	notificationTriggers: "notifications",
 	factories: "factories",
+	slackMemberId: "factories",
 };
 
 export function sectionOf(key: keyof Configuration): SectionId {

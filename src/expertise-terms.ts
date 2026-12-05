@@ -17,8 +17,8 @@ export const expertiseCopy = {
 	noTopics: "The expertise graph has no topic with a person yet.",
 	pickPerson: "Pick a person to see what they know and who they work with.",
 	pickTopic: "Pick a topic or a person.",
-	allTeams: "All teams",
-	team: "Team",
+	allTopLevel: "All top-level topics",
+	topLevel: "Top-level topic",
 	knows: "Knows",
 	worksWith: "Works with",
 	people: "People who know it",
@@ -28,6 +28,26 @@ export const expertiseCopy = {
 	noLinks: "No interaction names this person.",
 	noExperts: "No live assertion names this topic.",
 	notInvolved: "Not involved",
+	notInvolvedHint:
+		"Pin that this person is not involved in the topic. Only they or an operator remove the pin.",
+	confirmAssertion: "Confirm",
+	confirmHint: (relation: string): string =>
+		`Pin that this person ${relation} this topic, so that it scores 1 and does not decay.`,
+	withdraw: "Withdraw",
+	withdrawHint: "Withdraw this assertion from the graph.",
+	evidenceCount: (count: number): string =>
+		`${count} ${count === 1 ? "piece" : "pieces"} of evidence`,
+	noAssertions: "No live assertion names this yet.",
+	showAll: (count: number): string => `Show all ${count}`,
+	showFewer: "Show fewer",
+	addAssertion: "Pin a topic",
+	relation: "Relation",
+	topic: "Topic",
+	pin: "Pin",
+	left: "Left",
+	showLeft: (count: number): string => `Show the ${count} people who left`,
+	refreshing: "Reading the graph from the factory. This can take a minute.",
+	lastReadFailed: "The last read failed, so the tab shows the stored graph.",
 	pinned: "Pinned",
 	score: (score: number): string => `score ${score.toFixed(2)}`,
 	interactions: (count: number, threads: number): string =>
@@ -48,4 +68,8 @@ export const expertiseCopy = {
 	confirm: "Confirm",
 	reject: "Reject",
 	writeFailed: "The factory did not take the decision.",
+	noAuthor:
+		"Set your Slack member ID in Settings, Factories, to correct the expertise graph.",
+	noSlackId: (name: string): string =>
+		`${name} has no Slack member ID in the graph, so the daemon cannot take a correction about them.`,
 } as const;

@@ -196,6 +196,18 @@ export function FactoriesSection({
 					<Button id="factory-add" label={settingsCopy.add} onClick={add} />
 				</span>
 			</div>
+			<Row
+				title={factoryCopy.slackMemberId}
+				hint={factoryCopy.slackMemberIdHint}
+			>
+				<TextInput
+					id="slack-member-id"
+					width={fields.chipInput}
+					aria-label={factoryCopy.slackMemberId}
+					value={draft.slackMemberId}
+					onChange={(event) => onChange({ slackMemberId: event.target.value })}
+				/>
+			</Row>
 		</section>
 	);
 }
