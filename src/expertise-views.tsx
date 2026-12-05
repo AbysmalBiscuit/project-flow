@@ -4,9 +4,11 @@ import { board } from "./board-styles.ts";
 import { PersonCard, type Picked, TopicCard } from "./expertise-cards.tsx";
 import {
 	type ExpertiseFilter,
+	filterCount,
 	keepsRelation,
 	reachesMinScore,
 	searchMatches,
+	upTo,
 } from "./expertise-filter.ts";
 import {
 	ExpertiseGraph,
@@ -121,7 +123,7 @@ function strongestLinks(
 	for (const link of ranked) {
 		for (const person of [link.first, link.second]) {
 			const count = counts.get(person) ?? 0;
-			if (count < perPerson) {
+			if (perPerson < 0 || count < perPerson) {
 				kept.add(link);
 			}
 		}
@@ -270,7 +272,7 @@ export function PeopleView({
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>
-				{filter.search.trim() === ""
+				{filter.search.trim() === "" && filterCount(filter) === 0
 					? expertiseCopy.noPeople
 					: expertiseCopy.noMatch}
 			</p>
@@ -380,11 +382,13 @@ export function TopicsView({
 			(topic) => topic.score > 0 && inScope(topic.name) && reachesTopic(topic),
 		);
 		const topics = [
-			...heads.filter(reachesTopic),
-			...candidates
-				.filter((topic) => !heads.includes(topic))
-				.toSorted((left, right) => right.score - left.score)
-				.slice(0, filter.topicCount),
+			...(filter.topicCount === 0 ? [] : heads.filter(reachesTopic)),
+			...upTo(
+				candidates
+					.filter((topic) => !heads.includes(topic))
+					.toSorted((left, right) => right.score - left.score),
+				filter.topicCount,
+			),
 		];
 		const shown = new Set(topics.map((topic) => topic.name));
 		const parents = new Map(
@@ -469,7 +473,7 @@ export function TopicsView({
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>
-				{filter.search.trim() === ""
+				{filter.search.trim() === "" && filterCount(filter) === 0
 					? expertiseCopy.noTopics
 					: expertiseCopy.noMatch}
 			</p>

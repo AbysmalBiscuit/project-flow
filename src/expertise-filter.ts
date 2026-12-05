@@ -16,11 +16,21 @@ export type ExpertiseFilter = {
 	relations: string[];
 	withPeople: boolean;
 	withLeft: boolean;
+	/** The most topics shown. -1 shows every one, 0 shows none. */
 	topicCount: number;
+	/** The most links shown per person. -1 shows every one, 0 shows none. */
 	linksPerPerson: number;
 	/** The smallest score shown, as a percent of the top score, from 0 to 100. */
 	minScore: number;
 };
+
+/** The count that means no limit in a max field. */
+export const noLimit = -1;
+
+/** The first `limit` items, or every item when `limit` is negative. */
+export function upTo<Item>(items: readonly Item[], limit: number): Item[] {
+	return limit < 0 ? [...items] : items.slice(0, limit);
+}
 
 /** The filter state of a fresh Expertise tab. */
 export const defaultFilter: ExpertiseFilter = {

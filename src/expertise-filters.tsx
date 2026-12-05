@@ -7,6 +7,7 @@ import {
 	filterCount,
 	filterRelations,
 	hasLeftData,
+	noLimit,
 } from "./expertise-filter.ts";
 import type { ExpertisePage } from "./expertise-page.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
@@ -86,19 +87,22 @@ export function ExpertiseFilterMenu({
 								<TextInput
 									id="expertise-topic-count"
 									type="number"
-									min={1}
+									min={noLimit}
 									width={board.age}
 									aria-label={expertiseCopy.topicsShown}
 									value={topicDraft ?? String(filter.topicCount)}
 									onChange={(event) => {
 										const raw = event.target.value;
-										const topicCount = Number(raw);
-										if (!Number.isInteger(topicCount) || topicCount < 1) {
+										const typed = Number(raw);
+										if (!Number.isInteger(typed)) {
 											setTopicDraft(raw);
 											return;
 										}
-										setTopicDraft(null);
-										onChange({ ...filter, topicCount });
+										const topicCount = Math.max(noLimit, typed);
+										setTopicDraft(
+											topicCount === typed ? null : String(topicCount),
+										);
+										onChange({ ...filter, topicCount: topicCount });
 									}}
 								/>
 							</label>
@@ -157,18 +161,19 @@ export function ExpertiseFilterMenu({
 								<TextInput
 									id="expertise-links"
 									type="number"
-									min={1}
+									min={noLimit}
 									width={board.age}
 									aria-label={expertiseCopy.linksShown}
 									value={linksDraft ?? String(filter.linksPerPerson)}
 									onChange={(event) => {
 										const raw = event.target.value;
-										const links = Number(raw);
-										if (!Number.isInteger(links) || links < 1) {
+										const typed = Number(raw);
+										if (!Number.isInteger(typed)) {
 											setLinksDraft(raw);
 											return;
 										}
-										setLinksDraft(null);
+										const links = Math.max(noLimit, typed);
+										setLinksDraft(links === typed ? null : String(links));
 										onChange({ ...filter, linksPerPerson: links });
 									}}
 								/>
