@@ -108,12 +108,26 @@ export const board = stylex.create({
 		color: colours.inkSoft,
 		fontSize: type.count,
 	},
-	// The rows grow upward, so the bottom row stays on the line of the counts
-	// and the view below does not move.
+	controls: {
+		display: "flex",
+		flexDirection: "column",
+		alignItems: "flex-end",
+		gap: space.sm,
+		flex: "1 1 0",
+		minWidth: 0,
+		maxWidth: "100%",
+		position: "relative",
+		zIndex: stack.jump,
+	},
+	viewRow: {
+		display: "flex",
+		justifyContent: "flex-end",
+		maxWidth: "100%",
+	},
 	toolbar: {
 		display: "flex",
-		flex: "1 1 0",
-		flexWrap: "wrap-reverse",
+		flex: "0 1 auto",
+		flexWrap: "wrap",
 		gap: space.sm,
 		alignItems: "center",
 		alignContent: "flex-start",
