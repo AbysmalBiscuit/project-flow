@@ -58,6 +58,7 @@ const styles = stylex.create({
 	},
 	faded: { opacity: 0.18 },
 	dot: {
+		flexShrink: 0,
 		boxSizing: "border-box",
 		borderWidth: measure.focus,
 		borderStyle: "solid",
@@ -208,6 +209,7 @@ function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
 	return (
 		<div
 			className={clsx(styles.node, data.faded && styles.faded)}
+			style={{ width: data.diameter, height: data.diameter }}
 			data-expertise-node={data.id}
 		>
 			<div
@@ -316,6 +318,8 @@ export function ExpertiseGraph({
 					id: node.id,
 					type: "dot",
 					position: { x: place.x - diameter / 2, y: place.y - diameter / 2 },
+					width: diameter,
+					height: diameter,
 					data: {
 						...node,
 						diameter,
