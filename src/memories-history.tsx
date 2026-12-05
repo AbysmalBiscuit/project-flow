@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { Card, Pill, Source } from "./memories-cards.tsx";
 import type {
@@ -15,7 +16,6 @@ import { useMemoryCorrection, useMemoryVote } from "./queries-memories.ts";
 import { pageQuery } from "./queries-page.ts";
 import { TextInput } from "./text-input.tsx";
 import { ticketLabel } from "./ticket-key.ts";
-import { headerControlStyle } from "./ui-styles.ts";
 import { clsx } from "./ui.ts";
 
 const corrections: readonly MemoryCorrection[] = [
@@ -59,25 +59,29 @@ export function MemoryHistoryCard({
 			title: memoriesCopy.supersedeTitle,
 			body: memoriesCopy.supersedeBody,
 			confirm: memoriesCopy.supersede,
+			tip: memoriesCopy.supersedeTip,
 		},
 		undo: {
 			title: memoriesCopy.undoTitle,
 			body: memoriesCopy.undoBody(memory?.supersedes ?? ""),
 			confirm: memoriesCopy.undo,
+			tip: memoriesCopy.undoTip(memory?.supersedes ?? ""),
 		},
 		suppress: {
 			title: memoriesCopy.suppressTitle,
 			body: memoriesCopy.suppressBody,
 			confirm: memoriesCopy.suppress,
+			tip: memoriesCopy.suppressTip,
 		},
 		restore: {
 			title: memoriesCopy.restoreTitle,
 			body: memoriesCopy.restoreBody,
 			confirm: memoriesCopy.restore,
+			tip: memoriesCopy.restoreTip,
 		},
 	} satisfies Record<
 		MemoryCorrection,
-		{ title: string; body: string; confirm: string }
+		{ title: string; body: string; confirm: string; tip: string }
 	>;
 	const shown = dialog === null ? null : dialogCopy[dialog];
 	const closeDialog = () => {
@@ -125,32 +129,26 @@ export function MemoryHistoryCard({
 						)}
 					</span>
 					<div className={clsx(styles.actions)}>
-						<button
-							type="button"
+						<Button
+							label={memoriesCopy.voteFor}
+							tooltip={memoriesCopy.voteForTip}
 							disabled={vote.isPending}
-							className={clsx(headerControlStyle.control, styles.voteButton)}
 							onClick={() => vote.mutate("for")}
-						>
-							{memoriesCopy.voteFor}
-						</button>
-						<button
-							type="button"
+						/>
+						<Button
+							label={memoriesCopy.voteAgainst}
+							tooltip={memoriesCopy.voteAgainstTip}
 							disabled={vote.isPending}
-							className={clsx(headerControlStyle.control, styles.voteButton)}
 							onClick={() => vote.mutate("against")}
-						>
-							{memoriesCopy.voteAgainst}
-						</button>
+						/>
 						{offeredCorrections(answer.memory).map((offered) => (
-							<button
+							<Button
 								key={offered}
-								type="button"
+								label={dialogCopy[offered].confirm}
+								tooltip={dialogCopy[offered].tip}
 								disabled={correction.isPending}
-								className={clsx(headerControlStyle.control, styles.voteButton)}
 								onClick={() => setDialog(offered)}
-							>
-								{dialogCopy[offered].confirm}
-							</button>
+							/>
 						))}
 					</div>
 					{vote.isError ? (

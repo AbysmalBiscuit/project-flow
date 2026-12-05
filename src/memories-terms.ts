@@ -17,6 +17,8 @@ export const memoriesCopy = {
 		`${votesFor} for, ${votesAgainst} against`,
 	voteFor: "Vote for",
 	voteAgainst: "Vote against",
+	voteForTip: "Vote that this memory is right.",
+	voteAgainstTip: "Vote that this memory is wrong.",
 	history: "History",
 	changes: "State changes",
 	evidence: "Evidence",
@@ -28,23 +30,31 @@ export const memoriesCopy = {
 	correctionFailed: "The correction did not reach the factory.",
 	mergeFailed: "The merge did not reach the factory.",
 	supersede: "Supersede",
+	supersedeTip:
+		"Replace this memory with a new one, with evidence that its claim is wrong.",
 	supersedeTitle: "Supersede this memory?",
 	supersedeBody:
 		"A new memory replaces this one. Give the evidence that its claim is wrong.",
 	newText: "New text",
 	evidenceField: "Evidence that the claim is wrong",
 	undo: "Undo supersede",
+	undoTip: (old: string): string =>
+		`Take this memory out of search and give ${old} back its earlier state.`,
 	undoTitle: "Undo this supersede?",
 	undoBody: (old: string): string =>
 		`This memory leaves search, and ${old} takes back its earlier state.`,
 	suppress: "Suppress",
+	suppressTip: "Take this memory out of search until a person restores it.",
 	suppressTitle: "Suppress this memory?",
 	suppressBody: "The memory leaves search until a person restores it.",
 	restore: "Restore",
+	restoreTip: "Bring this memory back into search, unverified.",
 	restoreTitle: "Restore this memory?",
 	restoreBody: "The memory comes back into search, unverified.",
 	merge: (count: number): string => `Merge ${count} memories`,
 	mergeTitle: "Merge these memories?",
+	mergeTip:
+		"Replace the selected memories with one new memory that keeps the evidence of each.",
 	mergeBody: (count: number): string =>
 		`One new memory replaces the ${count} selected memories and keeps the evidence of each.`,
 	mergeText: "Text of the merged memory",
