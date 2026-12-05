@@ -75,6 +75,9 @@ export const expertiseCopy = {
 	search: "Search people and topics",
 	searchShort: "Search",
 	relations: "Relations",
+	teams: "Teams",
+	groupBy: "Group by",
+	group: { none: "None", team: "Team" },
 	topicsShown: "Max topics shown",
 	linksShown: "Max links per person",
 	minScore: "Min expertise level (% of top)",
@@ -91,5 +94,6 @@ export const expertiseCopy = {
 		interact: "How much two people interact",
 		parent: "Topic under its parent",
 		knows: "Person knows the topic",
+		team: "Ring colour: team",
 	},
 } as const;

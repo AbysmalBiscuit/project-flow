@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useMemo } from "react";
 
 import { board } from "./board-styles.ts";
@@ -6,6 +7,7 @@ import {
 	type ExpertiseFilter,
 	filterCount,
 	keepsRelation,
+	keepsTeam,
 	reachesMinScore,
 	searchMatches,
 	upTo,
@@ -70,6 +72,7 @@ function personGraphNode(
 	person: ExpertPerson,
 	largest: number,
 	tones: Map<string, number>,
+	grouped: boolean,
 ): GraphNode {
 	return {
 		id: personNode(person.id),
@@ -78,6 +81,7 @@ function personGraphNode(
 		kind: "person",
 		size: share(person.score, largest),
 		tone: person.team === null ? null : (tones.get(person.team) ?? null),
+		...(grouped ? { group: person.team } : {}),
 	};
 }
 
@@ -135,7 +139,11 @@ function strongestLinks(
 	return [...kept];
 }
 
-function PeopleLegend() {
+const legendStyles = stylex.create({
+	wrap: { flexWrap: "wrap" },
+});
+
+function PeopleLegend({ teams }: { teams: { name: string; tone: number }[] }) {
 	const { legend } = expertiseCopy;
 	return (
 		<>
@@ -145,6 +153,19 @@ function PeopleLegend() {
 					{legend.person}
 				</li>
 			</ul>
+			{teams.length === 0 ? null : (
+				<>
+					<p className={clsx(board.legendNote)}>{legend.team}</p>
+					<ul {...stylex.props(board.legendRow, legendStyles.wrap)}>
+						{teams.map((team) => (
+							<li key={team.name} className={clsx(board.legendItem)}>
+								<LegendSample shape="person" tone={team.tone} />
+								{team.name}
+							</li>
+						))}
+					</ul>
+				</>
+			)}
 			<p className={clsx(board.legendNote, board.legendEdge)}>
 				<LegendSample shape="person" />
 				<LegendSample shape="personLarge" />
@@ -201,13 +222,15 @@ export function PeopleView({
 	picked,
 	onPick,
 	filter,
+	grouped,
 }: {
 	page: ExpertisePage;
 	picked: Picked;
 	onPick: (picked: Picked) => void;
 	filter: ExpertiseFilter;
+	grouped: boolean;
 }) {
-	const { nodes, links } = useMemo(() => {
+	const { nodes, links, teams } = useMemo(() => {
 		const linked = new Set(
 			page.personLinks.flatMap((link) => [link.first, link.second]),
 		);
@@ -234,7 +257,11 @@ export function PeopleView({
 					);
 		const shown = new Set(
 			candidates
-				.filter((person) => related === null || related.has(person.id))
+				.filter(
+					(person) =>
+						keepsTeam(person, filter.teams) &&
+						(related === null || related.has(person.id)),
+				)
 				.map((person) => person.id),
 		);
 		const matchingPairs = strongestLinks(
@@ -258,8 +285,12 @@ export function PeopleView({
 		const largest = Math.max(0, ...people.map((person) => person.score));
 		const tones = teamTones(page.people);
 		const strongest = Math.max(0, ...pairs.map((link) => link.score));
+		const teams = [...tones].map(([name, tone]) => ({ name, tone }));
 		return {
-			nodes: people.map((person) => personGraphNode(person, largest, tones)),
+			nodes: people.map((person) =>
+				personGraphNode(person, largest, tones, grouped),
+			),
+			teams,
 			links: pairs.map((link): GraphLink => ({
 				id: `${link.first}-${link.second}`,
 				source: personNode(link.first),
@@ -268,7 +299,7 @@ export function PeopleView({
 				dashed: false,
 			})),
 		};
-	}, [page, filter]);
+	}, [page, filter, grouped]);
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>
@@ -287,7 +318,7 @@ export function PeopleView({
 				picked={nodeOf(picked)}
 				onPick={(node) => onPick(pickedOf(node))}
 				label={expertiseCopy.views.people}
-				legend={<PeopleLegend />}
+				legend={<PeopleLegend teams={teams} />}
 			/>
 			<Detail
 				page={page}
@@ -339,17 +370,37 @@ function shownAncestor(
 	return null;
 }
 
+/** The top-level ancestor of `name`, or `name` itself when it has no parent. */
+function topLevelOf(
+	name: string,
+	parents: ReadonlyMap<string, string | null>,
+): string {
+	const seen = new Set([name]);
+	let top = name;
+	for (
+		let parent = parents.get(name) ?? null;
+		parent !== null && !seen.has(parent);
+		parent = parents.get(parent) ?? null
+	) {
+		seen.add(parent);
+		top = parent;
+	}
+	return top;
+}
+
 /** Who knows what: topics under their parents, and each person on the topics they know. */
 export function TopicsView({
 	page,
 	picked,
 	onPick,
 	filter,
+	grouped,
 }: {
 	page: ExpertisePage;
 	picked: Picked;
 	onPick: (picked: Picked) => void;
 	filter: ExpertiseFilter;
+	grouped: boolean;
 }) {
 	const { nodes, links } = useMemo(() => {
 		const { root, withPeople } = filter;
@@ -398,7 +449,15 @@ export function TopicsView({
 		const personScore = new Map(
 			page.people.map((person) => [person.id, person.score]),
 		);
+		const personById = new Map(
+			page.people.map((person) => [person.id, person]),
+		);
+		const keptTeam = (personId: string) => {
+			const person = personById.get(personId);
+			return person === undefined || keepsTeam(person, filter.teams);
+		};
 		const visible = (personId: string) =>
+			keptTeam(personId) &&
 			(filter.withLeft || withLeftOff(page, personId)) &&
 			reachesMinScore(
 				personScore.get(personId) ?? 0,
@@ -437,6 +496,7 @@ export function TopicsView({
 			meta: null,
 			kind: "topic",
 			size: share(topic.score, largestTopic),
+			...(grouped ? { group: topLevelOf(topic.name, parents) } : {}),
 			tone: null,
 		}));
 		const parentLinks = topics.flatMap((topic): GraphLink[] => {
@@ -464,12 +524,12 @@ export function TopicsView({
 			nodes: [
 				...topicNodes,
 				...people.map((person) =>
-					personGraphNode(person, largestPerson, tones),
+					personGraphNode(person, largestPerson, tones, grouped),
 				),
 			],
 			links: [...parentLinks, ...knowLinks],
 		};
-	}, [page, filter]);
+	}, [page, filter, grouped]);
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>

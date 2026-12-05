@@ -141,6 +141,8 @@ export type GraphNode = {
 	size: number;
 	/** The index of the group colour, or null for none. */
 	tone: number | null;
+	/** The group the layout pulls the node towards, or null for none. */
+	group?: string | null;
 };
 
 export type GraphLink = {
@@ -160,6 +162,7 @@ type DotData = GraphNode & {
 
 export function LegendSample({
 	shape,
+	tone,
 }: {
 	shape:
 		| "person"
@@ -169,6 +172,7 @@ export function LegendSample({
 		| "line"
 		| "lineThick"
 		| "dashed";
+	tone?: number | null;
 }) {
 	if (shape === "line") {
 		return <span {...stylex.props(board.legendSwatch)} />;
@@ -191,6 +195,9 @@ export function LegendSample({
 				isLarge && styles.legendLarge,
 				isTopic && styles.topic,
 				isTopic && styles.legendSquare,
+				!isTopic &&
+					typeof tone === "number" &&
+					toneList[tone % toneList.length],
 			)}
 		/>
 	);
@@ -258,6 +265,7 @@ export function ExpertiseGraph({
 		() =>
 			JSON.stringify([
 				nodes.map((node) => node.id),
+				nodes.map((node) => node.group ?? null),
 				links.map((link) => [link.source, link.target]),
 			]),
 		[nodes, links],
@@ -270,7 +278,11 @@ export function ExpertiseGraph({
 		laid.current = {
 			shape,
 			places: forcePlaces(
-				nodes.map((node) => ({ id: node.id, radius: diameterOf(node) / 2 })),
+				nodes.map((node) => ({
+					id: node.id,
+					radius: diameterOf(node) / 2,
+					group: node.group ?? null,
+				})),
 				links.map((link) => ({
 					source: link.source,
 					target: link.target,

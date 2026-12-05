@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { Group } from "lucide-react";
 import { useState } from "react";
 
 import { board } from "./board-styles.ts";
 import { Button } from "./button.tsx";
+import { Dropdown } from "./dropdown.tsx";
 import {
 	defaultFilter,
 	type ExpertiseFilter,
@@ -65,6 +67,7 @@ export function Page() {
 	const [picked, setPicked] = useState<Picked>(null);
 	const [filter, setFilter] = useState<ExpertiseFilter>(defaultFilter);
 	const [filterOpen, setFilterOpen] = useState(false);
+	const [groupBy, setGroupBy] = useState<"none" | "team">("none");
 	const expertise = useQuery(pageQuery.expertise);
 	const refresh = useExpertiseRefresh();
 	const page = expertise.data;
@@ -144,6 +147,21 @@ export function Page() {
 							onChange={setFilter}
 						/>
 					) : null}
+					{view !== "review" && page !== undefined ? (
+						<Dropdown
+							id="expertise-group"
+							label={expertiseCopy.groupBy}
+							icon={Group}
+							style={headerControlStyle.control}
+							steadyWidth
+							value={groupBy}
+							choices={(["none", "team"] as const).map((id) => ({
+								id,
+								label: `${expertiseCopy.groupBy} ${expertiseCopy.group[id]}`,
+							}))}
+							onChange={(id) => setGroupBy(id === "team" ? "team" : "none")}
+						/>
+					) : null}
 					{view === "topics" ? (
 						<span className={clsx(headerControlStyle.group)}>
 							<Segment
@@ -176,6 +194,7 @@ export function Page() {
 									page={page}
 									picked={picked}
 									onPick={setPicked}
+									grouped={groupBy === "team"}
 									filter={filter}
 								/>
 							</div>
@@ -185,6 +204,7 @@ export function Page() {
 									page={page}
 									picked={picked}
 									onPick={setPicked}
+									grouped={groupBy === "team"}
 									filter={filter}
 								/>
 							</div>

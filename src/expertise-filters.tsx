@@ -8,6 +8,7 @@ import {
 	filterRelations,
 	hasLeftData,
 	noLimit,
+	teamsOf,
 } from "./expertise-filter.ts";
 import type { ExpertisePage } from "./expertise-page.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
@@ -46,6 +47,7 @@ export function ExpertiseFilterMenu({
 	const [linksDraft, setLinksDraft] = useState<string | null>(null);
 	const [topicDraft, setTopicDraft] = useState<string | null>(null);
 	const [scoreDraft, setScoreDraft] = useState<string | null>(null);
+	const teams = teamsOf(page);
 	return (
 		<FilterMenu
 			id="expertise-filter"
@@ -106,6 +108,29 @@ export function ExpertiseFilterMenu({
 									}}
 								/>
 							</label>
+						</>
+					) : null}
+					{teams.length > 0 ? (
+						<>
+							<p className={clsx(board.menuLabel)}>{expertiseCopy.teams}</p>
+							{teams.map((team) => (
+								<label key={team} className={clsx(board.menuRow)}>
+									<span data-team={team}>{team}</span>
+									<input
+										type="checkbox"
+										className={clsx(board.check)}
+										checked={filter.teams.includes(team)}
+										onChange={(event) =>
+											onChange({
+												...filter,
+												teams: event.target.checked
+													? [...filter.teams, team]
+													: filter.teams.filter((item) => item !== team),
+											})
+										}
+									/>
+								</label>
+							))}
 						</>
 					) : null}
 					<p className={clsx(board.menuLabel)}>{expertiseCopy.relations}</p>

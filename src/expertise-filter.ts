@@ -1,4 +1,8 @@
-import type { ExpertisePage, TopicLink } from "./expertise-page.ts";
+import type {
+	ExpertisePage,
+	ExpertPerson,
+	TopicLink,
+} from "./expertise-page.ts";
 
 /** The relations a topic link can carry, in the order the filter menu lists them. */
 export const filterRelations = [
@@ -14,6 +18,8 @@ export type ExpertiseFilter = {
 	search: string;
 	root: string | null;
 	relations: string[];
+	/** The teams shown; empty shows every team. */
+	teams: string[];
 	withPeople: boolean;
 	withLeft: boolean;
 	/** The most topics shown. -1 shows every one, 0 shows none. */
@@ -37,6 +43,7 @@ export const defaultFilter: ExpertiseFilter = {
 	search: "",
 	root: null,
 	relations: [],
+	teams: [],
 	withPeople: true,
 	withLeft: false,
 	topicCount: 40,
@@ -49,6 +56,7 @@ export function filterCount(filter: ExpertiseFilter): number {
 	return [
 		filter.root !== null,
 		filter.relations.length > 0,
+		filter.teams.length > 0,
 		filter.withLeft,
 		filter.topicCount !== defaultFilter.topicCount,
 		filter.linksPerPerson !== defaultFilter.linksPerPerson,
@@ -82,6 +90,25 @@ export function keepsRelation(
 ): boolean {
 	if (relations.length === 0) return true;
 	return link.relations.some((relation) => relations.includes(relation));
+}
+
+/** The teams of the people, in name order. */
+export function teamsOf(page: ExpertisePage): string[] {
+	const teams = new Set(
+		page.people.flatMap((person) =>
+			person.team === null ? [] : [person.team],
+		),
+	);
+	return [...teams].sort((a, b) => a.localeCompare(b));
+}
+
+/** True when no team is picked, or when the person is on a picked team. */
+export function keepsTeam(
+	person: ExpertPerson,
+	teams: readonly string[],
+): boolean {
+	if (teams.length === 0) return true;
+	return person.team !== null && teams.includes(person.team);
 }
 
 /** The people and topics that match the search, or null when the search is empty. */
