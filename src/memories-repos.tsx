@@ -19,7 +19,6 @@ import { type MemoryTab, memoryTabs } from "./memories-view.ts";
 import { useMemoryMerge } from "./queries-memories.ts";
 import { TextInput } from "./text-input.tsx";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
-import { headerControlStyle } from "./ui-styles.ts";
 import { clsx } from "./ui.ts";
 
 const repoStyles = stylex.create({
@@ -131,14 +130,12 @@ function MergeBar({
 	return (
 		<>
 			<div className={clsx(styles.actions)}>
-				<button
-					type="button"
-					className={clsx(headerControlStyle.control, styles.voteButton)}
+				<Button
+					label={memoriesCopy.merge(ids.length)}
+					tooltip={memoriesCopy.mergeTip}
 					disabled={merge.isPending}
 					onClick={() => setOpen(true)}
-				>
-					{memoriesCopy.merge(ids.length)}
-				</button>
+				/>
 			</div>
 			{merge.isError ? (
 				<p className={clsx(styles.warn)}>{merge.error.message}</p>

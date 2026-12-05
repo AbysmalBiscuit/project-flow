@@ -50,16 +50,7 @@ export const styles = stylex.create({
 		gap: space.sm,
 		margin: `${space.md} 0`,
 	},
-	voteButton: {
-		cursor: {
-			default: "pointer",
-			":disabled": "not-allowed",
-		},
-		opacity: {
-			default: null,
-			":disabled": 0.5,
-		},
-	},
+
 	warn: {
 		margin: `${space.sm} 0 0`,
 		color: colours.danger,
