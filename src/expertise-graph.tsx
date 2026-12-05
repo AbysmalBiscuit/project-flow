@@ -11,10 +11,8 @@ import {
 	Position,
 	ReactFlow,
 	ReactFlowProvider,
-	useReactFlow,
-	useStore,
 } from "@xyflow/react";
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 
 import { board } from "./board-styles.ts";
 import { forcePlaces } from "./expertise-layout.ts";
@@ -248,21 +246,6 @@ const nodeTypes = { dot: Dot };
 const diameterOf = (node: GraphNode) =>
 	(node.kind === "topic" ? 18 : 14) + node.size * 30;
 
-/** Keeps the centre of the view in place when the pane width changes, as when the side panel opens or closes. */
-function KeepCentre() {
-	const width = useStore((state) => state.width);
-	const flow = useReactFlow();
-	const last = useRef(width);
-	useEffect(() => {
-		const change = width - last.current;
-		last.current = width;
-		if (change === 0 || width === 0) return;
-		const view = flow.getViewport();
-		flow.setViewport({ ...view, x: view.x + change / 2 });
-	}, [width, flow]);
-	return null;
-}
-
 /** A force graph of people and topics. A pick fades each node that no link joins to a picked node. Shift adds nodes to the picks by click or drag, and Esc clears them. */
 export function ExpertiseGraph({
 	id = "expertise-graph",
@@ -428,7 +411,6 @@ export function ExpertiseGraph({
 						proOptions={{ hideAttribution: true }}
 					>
 						<Background variant={BackgroundVariant.Dots} gap={18} />
-						<KeepCentre />
 					</ReactFlow>
 					{legend === undefined ? null : (
 						<div className={clsx(float.overlay)} data-graph-overlay="">
