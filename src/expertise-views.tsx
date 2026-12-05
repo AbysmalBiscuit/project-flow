@@ -101,23 +101,19 @@ function personGraphNode(
 function Detail({
 	page,
 	picked,
-	empty,
 	onPick,
 }: {
 	page: ExpertisePage;
-	picked: Picked;
-	empty: string;
+	picked: NonNullable<Picked>;
 	onPick: (picked: Picked) => void;
 }) {
 	const topic =
-		picked?.kind === "topic"
+		picked.kind === "topic"
 			? page.topics.find((item) => item.name === picked.id)
 			: undefined;
 	return (
 		<div className={clsx(styles.detail)}>
-			{picked === null ? (
-				<p className={clsx(styles.note)}>{empty}</p>
-			) : picked.kind === "person" ? (
+			{picked.kind === "person" ? (
 				<PersonCard page={page} personId={picked.id} onPick={onPick} />
 			) : topic === undefined ? null : (
 				<TopicCard page={page} topic={topic} onPick={onPick} />
@@ -313,6 +309,7 @@ export function PeopleView({
 			})),
 		};
 	}, [page, filter, grouped]);
+	const last = picked.at(-1);
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>
@@ -323,7 +320,7 @@ export function PeopleView({
 		);
 	}
 	return (
-		<div className={clsx(styles.split)}>
+		<div className={clsx(styles.split, last === undefined && styles.splitSolo)}>
 			<ExpertiseGraph
 				id="expertise-people"
 				nodes={nodes}
@@ -332,12 +329,9 @@ export function PeopleView({
 				label={expertiseCopy.views.people}
 				legend={<PeopleLegend teams={teams} />}
 			/>
-			<Detail
-				page={page}
-				picked={picked.at(-1) ?? null}
-				empty={expertiseCopy.pickPerson}
-				onPick={pickOne(onPick)}
-			/>
+			{last === undefined ? null : (
+				<Detail page={page} picked={last} onPick={pickOne(onPick)} />
+			)}
 		</div>
 	);
 }
@@ -542,6 +536,7 @@ export function TopicsView({
 			links: [...parentLinks, ...knowLinks],
 		};
 	}, [page, filter, grouped]);
+	const last = picked.at(-1);
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>
@@ -552,7 +547,7 @@ export function TopicsView({
 		);
 	}
 	return (
-		<div className={clsx(styles.split)}>
+		<div className={clsx(styles.split, last === undefined && styles.splitSolo)}>
 			<ExpertiseGraph
 				id="expertise-topics"
 				nodes={nodes}
@@ -561,12 +556,9 @@ export function TopicsView({
 				label={expertiseCopy.views.topics}
 				legend={<TopicsLegend withPeople={filter.withPeople} />}
 			/>
-			<Detail
-				page={page}
-				picked={picked.at(-1) ?? null}
-				empty={expertiseCopy.pickTopic}
-				onPick={pickOne(onPick)}
-			/>
+			{last === undefined ? null : (
+				<Detail page={page} picked={last} onPick={pickOne(onPick)} />
+			)}
 		</div>
 	);
 }
