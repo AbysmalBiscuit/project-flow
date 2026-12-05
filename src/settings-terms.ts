@@ -19,6 +19,9 @@ export const factoryCopy = {
 	name: "Factory name",
 	url: "http, https or unix URL",
 	readyLabel: "Start and queue label (optional)",
+	slackMemberId: "Your Slack member ID",
+	slackMemberIdHint:
+		"The Expertise tab sends corrections and withdrawals as this member, such as U01AB2CD3EF. Slack shows it under Profile, Copy member ID.",
 	readyLabelOf: (label: string) => `start and queue label ${label}`,
 	readyStatusOf: (status: string) => `queue status ${status}`,
 	reachable: "Reachable",

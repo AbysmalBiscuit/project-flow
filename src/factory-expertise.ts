@@ -1,10 +1,8 @@
 import type { Factory } from "./configuration.ts";
 import {
 	type BatchVerdict,
-	emptyExpertise,
+	type ExpertiseGraph,
 	expertiseGraph,
-	type ExpertisePage,
-	expertisePage,
 	type ExpertiseWriteResult,
 	type MergeDecision,
 } from "./expertise-page.ts";
@@ -12,13 +10,19 @@ import { reader, Unreachable } from "./factory-http.ts";
 import { levSender, reasonOf } from "./factory-run-actions.ts";
 import type { Fetch } from "./fetch.ts";
 
-type GraphRead =
-	| { page: ExpertisePage; url: string }
-	| { notServed: true }
-	| { refused: string; factory: string }
+/** A daemon reads the whole graph from its store, which takes far longer than other factory reads. */
+export const graphReadLimitMs = 180_000;
+
+/** The answer of one read of the graph: the graph and the factory that served it, the refusal, "not served" when every factory answered 404, or null when none answered. */
+export type GraphRead =
+	| { graph: ExpertiseGraph; factory: Factory }
+	| { refused: string; factory: Factory }
+	| "not served"
 	| null;
 
-/** The expertise graph reads and writes, on the first reachable factory that serves the graph. */
+type OneRead = GraphRead | "404";
+
+/** The expertise graph reads and writes of the factories. */
 export function factoryExpertiseReader(deps: {
 	fetchImpl: Fetch;
 	signal: AbortSignal;
@@ -26,30 +30,26 @@ export function factoryExpertiseReader(deps: {
 	reachable: () => Factory[];
 }) {
 	const { fetchImpl, signal } = deps;
-	let servedBy: string | null = null;
 
-	const readOne = async (factory: Factory): Promise<GraphRead> => {
+	const readOne = async (factory: Factory): Promise<OneRead> => {
 		try {
 			const response = await reader(
 				fetchImpl,
 				factory.url,
 				signal,
+				graphReadLimitMs,
 			)("/expertise/graph");
 			if (response.status === 404) {
-				return { notServed: true };
+				return "404";
 			}
 			if (!response.ok) {
 				const reason = await reasonOf(response);
-				return reason === undefined
-					? null
-					: { refused: reason, factory: factory.name };
+				return reason === undefined ? null : { refused: reason, factory };
 			}
 			const parsed = expertiseGraph.safeParse(
 				await response.json().catch(() => null),
 			);
-			return parsed.success
-				? { page: expertisePage(parsed.data, factory.name), url: factory.url }
-				: null;
+			return parsed.success ? { graph: parsed.data, factory } : null;
 		} catch (error) {
 			if (error instanceof Unreachable) {
 				return null;
@@ -58,44 +58,17 @@ export function factoryExpertiseReader(deps: {
 		}
 	};
 
-	const read = async (): Promise<ExpertisePage> => {
-		const factories = deps.reachable();
-		const answers = await Promise.all(factories.map(readOne));
-		for (const answer of answers) {
-			if (answer !== null && "page" in answer) {
-				servedBy = answer.url;
-				return answer.page;
-			}
-		}
-		for (const answer of answers) {
-			if (answer !== null && "refused" in answer) {
-				return emptyExpertise(answer.factory, false, answer.refused);
-			}
-		}
-		const notServed =
-			answers.length > 0 &&
-			answers.every((answer) => answer !== null && "notServed" in answer);
-		return emptyExpertise(null, notServed, null);
-	};
-
-	const write = async (
+	const write = async <T>(
+		url: string,
 		path: string,
 		json: unknown,
-	): Promise<ExpertiseWriteResult> => {
-		if (servedBy === null) {
-			await read();
-		}
-		if (servedBy === null) {
-			return null;
-		}
+		answer: (body: unknown) => T | undefined,
+	): Promise<ExpertiseWriteResult<T>> => {
 		try {
-			const response = await reader(
-				fetchImpl,
-				servedBy,
-				signal,
-			)(path, { json });
+			const response = await reader(fetchImpl, url, signal)(path, { json });
 			if (response.ok) {
-				return "done";
+				const done = answer(await response.json().catch(() => null));
+				return done === undefined ? null : { done };
 			}
 			const reason = await reasonOf(response);
 			if (reason !== undefined) {
@@ -110,17 +83,69 @@ export function factoryExpertiseReader(deps: {
 		}
 	};
 
+	const accepted = () => true as const;
+
 	return {
-		/** `GET /expertise/graph` of the first reachable factory that serves it. */
-		expertise: read,
-		/** `POST /expertise/batches/{batch}/{verdict}` of the factory that served the graph. */
-		moveBatch: (batch: string, verdict: BatchVerdict) =>
-			write(`/expertise/batches/${encodeURIComponent(batch)}/${verdict}`, {}),
-		/** `POST /expertise/merges/{id}` of the factory that served the graph, as Lev. */
-		decideMerge: (mergeId: string, decision: MergeDecision) =>
-			write(`/expertise/merges/${encodeURIComponent(mergeId)}`, {
-				decision,
-				decider: levSender,
-			}),
+		/** `GET /expertise/graph` of each reachable factory: the first graph wins, then the first refusal. */
+		expertiseGraph: async (): Promise<GraphRead> => {
+			const answers = await Promise.all(deps.reachable().map(readOne));
+			for (const answer of answers) {
+				if (
+					answer !== null &&
+					typeof answer === "object" &&
+					"graph" in answer
+				) {
+					return answer;
+				}
+			}
+			for (const answer of answers) {
+				if (answer !== null && typeof answer === "object") {
+					return answer;
+				}
+			}
+			return answers.length > 0 && answers.every((answer) => answer === "404")
+				? "not served"
+				: null;
+		},
+		/** `POST /expertise/batches/{batch}/{verdict}` of the factory at `url`. */
+		moveBatch: (url: string, batch: string, verdict: BatchVerdict) =>
+			write(
+				url,
+				`/expertise/batches/${encodeURIComponent(batch)}/${verdict}`,
+				{},
+				accepted,
+			),
+		/** `POST /expertise/merges/{id}` of the factory at `url`, as Lev. */
+		decideMerge: (url: string, mergeId: string, decision: MergeDecision) =>
+			write(
+				url,
+				`/expertise/merges/${encodeURIComponent(mergeId)}`,
+				{ decision, decider: levSender },
+				accepted,
+			),
+		/** `POST /expertise/corrections` of the factory at `url`: the id of the pinned assertion. */
+		correctExpertise: (
+			url: string,
+			correction: {
+				author: string;
+				person: string;
+				relation: string;
+				topic: string;
+				evidence_link: string;
+			},
+		) =>
+			write(url, "/expertise/corrections", correction, (body) =>
+				typeof body === "object" &&
+				body !== null &&
+				"id" in body &&
+				typeof body.id === "string"
+					? body.id
+					: undefined,
+			),
+		/** `POST /expertise/withdrawals` of the factory at `url`. */
+		withdrawExpertise: (
+			url: string,
+			withdrawal: { author: string; id: string },
+		) => write(url, "/expertise/withdrawals", withdrawal, accepted),
 	};
 }

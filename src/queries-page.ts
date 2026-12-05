@@ -9,7 +9,13 @@ import type {
 	RunDetail,
 	ShownFactoryRun,
 } from "./domain.ts";
-import type { ExpertisePage } from "./expertise-page.ts";
+import type { ExpertAssertion, ExpertisePage } from "./expertise-page.ts";
+
+/** How often the Expertise tab reads the page again while a read of the graph runs. */
+const expertiseReadPollMs = 2_000;
+
+/** A person by id, or a topic by name: whose assertions a card lists. */
+export type ExpertiseSubject = { kind: "person" | "topic"; id: string };
 import {
 	type FactoriesPage,
 	factoryCheckMs,
@@ -159,7 +165,17 @@ export const pageQuery = {
 		queryKey: ["expertise"],
 		queryFn: () => fetchJson<ExpertisePage>("/api/expertise"),
 		placeholderData: (previous: ExpertisePage | undefined) => previous,
+		refetchInterval: (query) =>
+			query.state.data?.refreshing === true ? expertiseReadPollMs : false,
 	}),
+	expertiseAssertions: (of: ExpertiseSubject) =>
+		queryOptions({
+			queryKey: ["expertise", "assertions", of.kind, of.id],
+			queryFn: () =>
+				fetchJson<{ assertions: ExpertAssertion[] }>(
+					`/api/expertise/assertions?${of.kind}=${encodeURIComponent(of.id)}`,
+				),
+		}),
 	savedInsights: queryOptions({
 		queryKey: ["saved-insights"],
 		queryFn: () => fetchJson<SavedInsights>("/api/insights/saved"),

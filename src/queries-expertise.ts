@@ -1,6 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type { BatchVerdict, MergeDecision } from "./expertise-page.ts";
+import type {
+	BatchVerdict,
+	CorrectionBody,
+	MergeDecision,
+} from "./expertise-page.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import { pageQuery } from "./queries-page.ts";
 
@@ -18,9 +22,11 @@ async function postExpertise(path: string, body: unknown): Promise<void> {
 	}
 }
 
+/** Read the page and every assertion list again, since a write changes the stored graph. */
 function useReadAgain() {
 	const queries = useQueryClient();
-	return () => queries.invalidateQueries(pageQuery.expertise);
+	return () =>
+		queries.invalidateQueries({ queryKey: pageQuery.expertise.queryKey });
 }
 
 export function useBatchVerdict(batch: string) {
@@ -42,6 +48,38 @@ export function useMergeDecision(mergeId: string) {
 			postExpertise(`/api/expertise/merges/${encodeURIComponent(mergeId)}`, {
 				decision,
 			}),
+		onSuccess: readAgain,
+	});
+}
+
+/** Pin how a person relates to a topic, as the Slack member of the settings. */
+export function useCorrection() {
+	const readAgain = useReadAgain();
+	return useMutation({
+		mutationFn: (correction: CorrectionBody) =>
+			postExpertise("/api/expertise/corrections", correction),
+		onSuccess: readAgain,
+	});
+}
+
+/** Withdraw an assertion, as the Slack member of the settings. */
+export function useWithdrawal() {
+	const readAgain = useReadAgain();
+	return useMutation({
+		mutationFn: (id: string) =>
+			postExpertise(
+				`/api/expertise/assertions/${encodeURIComponent(id)}/withdraw`,
+				{},
+			),
+		onSuccess: readAgain,
+	});
+}
+
+/** Start a read of the graph, and read the page until the read ends. */
+export function useExpertiseRefresh() {
+	const readAgain = useReadAgain();
+	return useMutation({
+		mutationFn: () => postExpertise("/api/expertise/refresh", {}),
 		onSuccess: readAgain,
 	});
 }

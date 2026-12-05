@@ -267,6 +267,8 @@ const configurationSchema = z
 			.array(z.string())
 			.default(["needs-human", "needs-engineer"]),
 		viewerLogins: z.array(z.string()).default([]),
+		/** The Slack member ID of Lev, which the Expertise tab sends corrections as. */
+		slackMemberId: z.string().trim().default(""),
 		notificationTriggers: z
 			.strictObject({
 				needsYou: z.boolean().default(true),

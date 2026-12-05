@@ -1,5 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
+import { Button } from "./button.tsx";
+import { PersonCard, type Picked, TopicCard } from "./expertise-cards.tsx";
 import {
 	ExpertiseGraph,
 	type GraphLink,
@@ -9,17 +11,29 @@ import type {
 	ExpertisePage,
 	ExpertPerson,
 	ExpertTopic,
-	TopicLink,
+	PersonLink,
 } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import { listDetail } from "./list-detail-styles.ts";
-import { Card, Pill } from "./memories-cards.tsx";
 import { Select } from "./select.tsx";
 import { clsx } from "./ui.ts";
 
-/** A picked node: a person id, or a topic name. */
-export type Picked = { kind: "person" | "topic"; id: string } | null;
+export type { Picked };
+
+/** True for a person who is still at the company. */
+function withLeftOff(page: ExpertisePage, personId: string): boolean {
+	return page.people.find((person) => person.id === personId)?.left !== true;
+}
+
+/** The strongest links that the people graph draws for each person. */
+const linksPerPerson = 4;
+
+/** The topics that the topic graph draws besides the top-level topics, or the topics under a picked top-level topic. */
+const shownTopics = 40;
+
+/** The people that the topic graph draws for each topic. */
+const peoplePerTopic = 3;
 
 const personNode = (id: string) => `person:${id}`;
 const topicNode = (name: string) => `topic:${name}`;
@@ -66,188 +80,6 @@ function personGraphNode(
 	};
 }
 
-function PersonCard({
-	page,
-	personId,
-	onPick,
-}: {
-	page: ExpertisePage;
-	personId: string;
-	onPick: (picked: Picked) => void;
-}) {
-	const person = page.people.find((item) => item.id === personId);
-	if (person === undefined) {
-		return null;
-	}
-	const names = new Map(page.people.map((item) => [item.id, item.name]));
-	const known = page.topicLinks.filter((link) => link.person === personId);
-	const partners = page.personLinks.filter(
-		(link) => link.first === personId || link.second === personId,
-	);
-	return (
-		<Card
-			title={person.name}
-			head={
-				<>
-					{person.team === null ? null : <Pill>{person.team}</Pill>}
-					{person.role === null ? null : <Pill>{person.role}</Pill>}
-				</>
-			}
-		>
-			<p className={clsx(styles.soft)}>{expertiseCopy.score(person.score)}</p>
-			<h3 className={clsx(styles.kicker)}>{expertiseCopy.knows}</h3>
-			{known.length === 0 ? (
-				<p className={clsx(styles.note)}>{expertiseCopy.noKnown}</p>
-			) : (
-				<ul className={clsx(styles.list)}>
-					{known.map((link) => (
-						<li key={link.topic} className={clsx(styles.item)}>
-							<button
-								type="button"
-								className={clsx(styles.pick)}
-								onClick={() => onPick({ kind: "topic", id: link.topic })}
-							>
-								{link.topic}
-							</button>
-							<span className={clsx(styles.soft)}>
-								{link.relations.join(", ")}
-							</span>
-							{link.notInvolved ? (
-								<Pill>{expertiseCopy.notInvolved}</Pill>
-							) : null}
-							{link.pinned && !link.notInvolved ? (
-								<Pill>{expertiseCopy.pinned}</Pill>
-							) : null}
-							<span className={clsx(styles.right)}>
-								{link.score.toFixed(2)}
-							</span>
-						</li>
-					))}
-				</ul>
-			)}
-			<h3 className={clsx(styles.kicker)}>{expertiseCopy.worksWith}</h3>
-			{partners.length === 0 ? (
-				<p className={clsx(styles.note)}>{expertiseCopy.noLinks}</p>
-			) : (
-				<ul className={clsx(styles.list)}>
-					{partners.map((link) => {
-						const other = link.first === personId ? link.second : link.first;
-						return (
-							<li key={other} className={clsx(styles.item)}>
-								<button
-									type="button"
-									className={clsx(styles.pick)}
-									onClick={() => onPick({ kind: "person", id: other })}
-								>
-									{names.get(other) ?? other}
-								</button>
-								<span className={clsx(styles.soft)}>
-									{expertiseCopy.interactions(link.interactions, link.threads)}
-								</span>
-								<span className={clsx(styles.right)}>
-									{link.score.toFixed(2)}
-								</span>
-							</li>
-						);
-					})}
-				</ul>
-			)}
-		</Card>
-	);
-}
-
-function Evidence({ link }: { link: TopicLink }) {
-	return (
-		<ul className={clsx(styles.evidence)}>
-			{link.evidence.slice(0, 3).map((item) => (
-				<li key={`${item.link}-${item.relation}`} className={clsx(styles.item)}>
-					<a
-						className={clsx(styles.link)}
-						href={item.link}
-						target="_blank"
-						rel="noreferrer"
-					>
-						{item.kind}
-					</a>
-					<span className={clsx(styles.soft)}>
-						{`${item.relation}, ${item.at.slice(0, 10)}`}
-					</span>
-				</li>
-			))}
-		</ul>
-	);
-}
-
-function TopicCard({
-	page,
-	topic,
-	onPick,
-}: {
-	page: ExpertisePage;
-	topic: ExpertTopic;
-	onPick: (picked: Picked) => void;
-}) {
-	const names = new Map(page.people.map((item) => [item.id, item.name]));
-	const experts = page.topicLinks.filter((link) => link.topic === topic.name);
-	const children = page.topics.filter((item) => item.parent === topic.name);
-	return (
-		<Card
-			title={topic.name}
-			head={topic.parent === null ? null : <Pill>{topic.parent}</Pill>}
-		>
-			{topic.description === null ? null : (
-				<p className={clsx(styles.text)}>{topic.description}</p>
-			)}
-			<h3 className={clsx(styles.kicker)}>{expertiseCopy.people}</h3>
-			{experts.length === 0 ? (
-				<p className={clsx(styles.note)}>{expertiseCopy.noExperts}</p>
-			) : (
-				<ul className={clsx(styles.list)}>
-					{experts.map((link) => (
-						<li key={link.person} className={clsx(styles.item)}>
-							<button
-								type="button"
-								className={clsx(styles.pick)}
-								onClick={() => onPick({ kind: "person", id: link.person })}
-							>
-								{names.get(link.person) ?? link.person}
-							</button>
-							<span className={clsx(styles.soft)}>
-								{link.relations.join(", ")}
-							</span>
-							{link.notInvolved ? (
-								<Pill>{expertiseCopy.notInvolved}</Pill>
-							) : null}
-							<span className={clsx(styles.right)}>
-								{link.score.toFixed(2)}
-							</span>
-							<Evidence link={link} />
-						</li>
-					))}
-				</ul>
-			)}
-			{children.length === 0 ? null : (
-				<>
-					<h3 className={clsx(styles.kicker)}>{expertiseCopy.topicsUnder}</h3>
-					<ul className={clsx(styles.list)}>
-						{children.map((child) => (
-							<li key={child.name} className={clsx(styles.item)}>
-								<button
-									type="button"
-									className={clsx(styles.pick)}
-									onClick={() => onPick({ kind: "topic", id: child.name })}
-								>
-									{child.name}
-								</button>
-							</li>
-						))}
-					</ul>
-				</>
-			)}
-		</Card>
-	);
-}
-
 function Detail({
 	page,
 	picked,
@@ -276,7 +108,33 @@ function Detail({
 	);
 }
 
-/** Who works with whom: one node for each person, one link for the interactions of each pair. */
+/** The strongest `perPerson` links of each person, among the links of shown people. */
+function strongestLinks(
+	links: readonly PersonLink[],
+	shown: ReadonlySet<string>,
+	perPerson: number,
+): PersonLink[] {
+	const kept = new Set<PersonLink>();
+	const counts = new Map<string, number>();
+	const ranked = links
+		.filter((link) => shown.has(link.first) && shown.has(link.second))
+		.toSorted((left, right) => right.score - left.score);
+	for (const link of ranked) {
+		for (const person of [link.first, link.second]) {
+			const count = counts.get(person) ?? 0;
+			if (count < perPerson) {
+				kept.add(link);
+			}
+		}
+		if (kept.has(link)) {
+			counts.set(link.first, (counts.get(link.first) ?? 0) + 1);
+			counts.set(link.second, (counts.get(link.second) ?? 0) + 1);
+		}
+	}
+	return [...kept];
+}
+
+/** Who works with whom: one node for each person, and the strongest interaction links of each person. */
 export function PeopleView({
 	page,
 	picked,
@@ -286,19 +144,21 @@ export function PeopleView({
 	picked: Picked;
 	onPick: (picked: Picked) => void;
 }) {
+	const [withLeft, setWithLeft] = useState(false);
+	const leftCount = page.people.filter((person) => person.left).length;
 	const { nodes, links } = useMemo(() => {
 		const linked = new Set(
 			page.personLinks.flatMap((link) => [link.first, link.second]),
 		);
 		const people = page.people.filter(
-			(person) => !person.left && (person.score > 0 || linked.has(person.id)),
+			(person) =>
+				(withLeft || !person.left) &&
+				(person.score > 0 || linked.has(person.id)),
 		);
 		const shown = new Set(people.map((person) => person.id));
 		const largest = Math.max(0, ...people.map((person) => person.score));
 		const tones = teamTones(page.people);
-		const pairs = page.personLinks.filter(
-			(link) => shown.has(link.first) && shown.has(link.second),
-		);
+		const pairs = strongestLinks(page.personLinks, shown, linksPerPerson);
 		const strongest = Math.max(0, ...pairs.map((link) => link.score));
 		return {
 			nodes: people.map((person) => personGraphNode(person, largest, tones)),
@@ -310,53 +170,85 @@ export function PeopleView({
 				dashed: false,
 			})),
 		};
-	}, [page]);
+	}, [page, withLeft]);
+	const tools =
+		leftCount === 0 ? null : (
+			<div className={clsx(styles.tools)}>
+				<Button
+					label={expertiseCopy.showLeft(leftCount)}
+					pressed={withLeft}
+					onClick={() => setWithLeft(!withLeft)}
+				/>
+			</div>
+		);
 	if (nodes.length === 0) {
-		return <p className={clsx(styles.note)}>{expertiseCopy.noPeople}</p>;
+		return (
+			<>
+				{tools}
+				<p className={clsx(styles.note)}>{expertiseCopy.noPeople}</p>
+			</>
+		);
 	}
 	return (
-		<div className={clsx(styles.split)}>
-			<ExpertiseGraph
-				nodes={nodes}
-				links={links}
-				picked={nodeOf(picked)}
-				onPick={(node) => onPick(pickedOf(node))}
-				label={expertiseCopy.views.people}
-			/>
-			<Detail
-				page={page}
-				picked={picked}
-				empty={expertiseCopy.pickPerson}
-				onPick={onPick}
-			/>
-		</div>
+		<>
+			{tools}
+			<div className={clsx(styles.split)}>
+				<ExpertiseGraph
+					nodes={nodes}
+					links={links}
+					picked={nodeOf(picked)}
+					onPick={(node) => onPick(pickedOf(node))}
+					label={expertiseCopy.views.people}
+				/>
+				<Detail
+					page={page}
+					picked={picked}
+					empty={expertiseCopy.pickPerson}
+					onPick={onPick}
+				/>
+			</div>
+		</>
 	);
 }
 
-/** The topics under `root`, or every topic when `root` is null. */
+/** The topics under `root`, `root` included. */
 function topicsUnder(
 	topics: readonly ExpertTopic[],
-	root: string | null,
+	root: string,
 ): Set<string> {
-	if (root === null) {
-		return new Set(topics.map((topic) => topic.name));
-	}
-	const found = new Set([root]);
-	let grew = true;
-	while (grew) {
-		grew = false;
-		for (const topic of topics) {
-			if (
-				topic.parent !== null &&
-				found.has(topic.parent) &&
-				!found.has(topic.name)
-			) {
-				found.add(topic.name);
-				grew = true;
-			}
+	const children = Map.groupBy(topics, (topic) => topic.parent);
+	const found = new Set<string>();
+	const queue = [root];
+	for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
+		if (found.has(name)) {
+			continue;
+		}
+		found.add(name);
+		for (const child of children.get(name) ?? []) {
+			queue.push(child.name);
 		}
 	}
 	return found;
+}
+
+/** The nearest ancestor of `name` that the graph shows, so a shown topic links to it. */
+function shownAncestor(
+	name: string,
+	parents: ReadonlyMap<string, string | null>,
+	shown: ReadonlySet<string>,
+): string | null {
+	const seen = new Set([name]);
+	for (
+		let parent = parents.get(name) ?? null;
+		parent !== null && !seen.has(parent);
+		parent = parents.get(parent) ?? null
+	) {
+		if (shown.has(parent)) {
+			return parent;
+		}
+		seen.add(parent);
+	}
+	return null;
 }
 
 /** Who knows what: topics under their parents, and each person on the topics they know. */
@@ -382,25 +274,42 @@ export function TopicsView({
 		[page],
 	);
 	const { nodes, links } = useMemo(() => {
-		const under = topicsUnder(page.topics, root);
-		const knowing = page.topicLinks.filter(
-			(link) => under.has(link.topic) && link.score > 0,
+		const scored = page.topics.filter((topic) => topic.score > 0);
+		const candidates =
+			root === null
+				? scored
+				: scored.filter((topic) =>
+						topicsUnder(page.topics, root).has(topic.name),
+					);
+		const heads = page.topics.filter((topic) =>
+			root === null ? topic.parent === null : topic.name === root,
 		);
-		const known = new Set(knowing.map((link) => link.topic));
-		const topics = page.topics.filter(
-			(topic) =>
-				under.has(topic.name) &&
-				(known.has(topic.name) ||
-					page.topics.some(
-						(child) => child.parent === topic.name && known.has(child.name),
-					)),
+		const topics = [
+			...heads,
+			...candidates
+				.filter((topic) => !heads.includes(topic))
+				.toSorted((left, right) => right.score - left.score)
+				.slice(0, shownTopics),
+		];
+		const shown = new Set(topics.map((topic) => topic.name));
+		const parents = new Map(
+			page.topics.map((topic) => [topic.name, topic.parent]),
 		);
-		const shownTopics = new Set(topics.map((topic) => topic.name));
+		const knowing = [
+			...Map.groupBy(
+				page.topicLinks.filter(
+					(link) => shown.has(link.topic) && link.score > 0,
+				),
+				(link) => link.topic,
+			).values(),
+		].flatMap((links) =>
+			links
+				.filter((link) => withLeftOff(page, link.person))
+				.toSorted((left, right) => right.score - left.score)
+				.slice(0, peoplePerTopic),
+		);
 		const peopleIds = new Set(knowing.map((link) => link.person));
-		const people = page.people.filter(
-			(person) => peopleIds.has(person.id) && !person.left,
-		);
-		const shownPeople = new Set(people.map((person) => person.id));
+		const people = page.people.filter((person) => peopleIds.has(person.id));
 		const largestTopic = Math.max(0, ...topics.map((topic) => topic.score));
 		const largestPerson = Math.max(0, ...people.map((person) => person.score));
 		const strongest = Math.max(0, ...knowing.map((link) => link.score));
@@ -413,30 +322,27 @@ export function TopicsView({
 			size: share(topic.score, largestTopic),
 			tone: null,
 		}));
-		const parentLinks = topics.flatMap((topic): GraphLink[] =>
-			topic.parent !== null && shownTopics.has(topic.parent)
-				? [
+		const parentLinks = topics.flatMap((topic): GraphLink[] => {
+			const ancestor = shownAncestor(topic.name, parents, shown);
+			return ancestor === null
+				? []
+				: [
 						{
 							id: `parent-${topic.name}`,
-							source: topicNode(topic.parent),
+							source: topicNode(ancestor),
 							target: topicNode(topic.name),
 							weight: 0.6,
 							dashed: true,
 						},
-					]
-				: [],
-		);
-		const knowLinks = knowing
-			.filter(
-				(link) => shownPeople.has(link.person) && shownTopics.has(link.topic),
-			)
-			.map((link): GraphLink => ({
-				id: `knows-${link.person}-${link.topic}`,
-				source: personNode(link.person),
-				target: topicNode(link.topic),
-				weight: share(link.score, strongest),
-				dashed: false,
-			}));
+					];
+		});
+		const knowLinks = knowing.map((link): GraphLink => ({
+			id: `knows-${link.person}-${link.topic}`,
+			source: personNode(link.person),
+			target: topicNode(link.topic),
+			weight: share(link.score, strongest),
+			dashed: false,
+		}));
 		return {
 			nodes: [
 				...topicNodes,
@@ -451,10 +357,10 @@ export function TopicsView({
 		<>
 			<div className={clsx(styles.tools)}>
 				<Select
-					aria-label={expertiseCopy.team}
+					aria-label={expertiseCopy.topLevel}
 					value={root ?? ""}
 					options={[
-						{ value: "", label: expertiseCopy.allTeams },
+						{ value: "", label: expertiseCopy.allTopLevel },
 						...roots.map((name) => ({ value: name, label: name })),
 					]}
 					onChange={(next) => onRoot(next === "" ? null : next)}

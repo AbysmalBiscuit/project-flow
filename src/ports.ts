@@ -19,11 +19,11 @@ import type {
 } from "./domain.ts";
 import type {
 	BatchVerdict,
-	ExpertisePage,
 	ExpertiseWriteResult,
 	MergeDecision,
 } from "./expertise-page.ts";
 import type { FactoryEntry, FactoryFloor } from "./factories.ts";
+import type { GraphRead } from "./factory-expertise.ts";
 import type { FactoryPackage, PackageDetail } from "./factory-packages.ts";
 import type {
 	AnswerResult,
@@ -291,17 +291,35 @@ export type FactoryReader = {
 	/** `POST /repos/{owner}/{name}/memories/merges` of the factory whose row gives the newest run of the repo its status. */
 	merge: (repo: string, merge: MergeBody) => Promise<MemoryWriteResult>;
 	/** `GET /expertise/graph` of the first reachable factory that serves the expertise graph. */
-	expertise: () => Promise<ExpertisePage>;
-	/** `POST /expertise/batches/{batch}/{verdict}` of the factory that served the expertise graph. */
+	expertiseGraph: () => Promise<GraphRead>;
+	/** `POST /expertise/batches/{batch}/{verdict}` of the factory at `url`. */
 	moveBatch: (
+		url: string,
 		batch: string,
 		verdict: BatchVerdict,
-	) => Promise<ExpertiseWriteResult>;
-	/** `POST /expertise/merges/{id}` of the factory that served the expertise graph, as Lev. */
+	) => Promise<ExpertiseWriteResult<true>>;
+	/** `POST /expertise/merges/{id}` of the factory at `url`, as Lev. */
 	decideMerge: (
+		url: string,
 		mergeId: string,
 		decision: MergeDecision,
-	) => Promise<ExpertiseWriteResult>;
+	) => Promise<ExpertiseWriteResult<true>>;
+	/** `POST /expertise/corrections` of the factory at `url`: the id of the pinned assertion. */
+	correctExpertise: (
+		url: string,
+		correction: {
+			author: string;
+			person: string;
+			relation: string;
+			topic: string;
+			evidence_link: string;
+		},
+	) => Promise<ExpertiseWriteResult<string>>;
+	/** `POST /expertise/withdrawals` of the factory at `url`. */
+	withdrawExpertise: (
+		url: string,
+		withdrawal: { author: string; id: string },
+	) => Promise<ExpertiseWriteResult<true>>;
 	/** The PR of the run from `GET /runs/{id}` of the factory whose row gives the run its status. */
 	pull: (runId: string) => Promise<HistoryAnswer<FactoryPull | "no pull">>;
 	/**
@@ -364,7 +382,7 @@ export type FactoryReader = {
 	settings: (runId: string) => Promise<RunSettingsRead>;
 	/**
 	 * Post an answer to an open question of a run, on the factory whose row gives the run its status.
-	 * Answers, steers, cancels, resumes, restarts, deletes, archives, memory votes, memory corrections, memory merges, expertise batch verdicts and expertise merge decisions are the only write requests that the app sends to a factory.
+	 * Answers, steers, cancels, resumes, restarts, deletes, archives, memory votes, memory corrections, memory merges, expertise batch verdicts, expertise merge decisions, expertise corrections and expertise withdrawals are the only write requests that the app sends to a factory.
 	 */
 	answer: (
 		run: string,

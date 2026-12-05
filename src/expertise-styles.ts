@@ -67,11 +67,22 @@ export const styles = stylex.create({
 		cursor: "pointer",
 		textAlign: "left",
 	},
-	evidence: {
+	evidenceLine: {
+		display: "flex",
 		flexBasis: "100%",
-		margin: 0,
+		flexWrap: "wrap",
+		gap: space.sm,
+		alignItems: "center",
+	},
+	evidenceList: {
+		flexBasis: "100%",
 		paddingLeft: space.md,
-		listStyle: "none",
+	},
+	rowActions: {
+		display: "flex",
+		gap: space.xs,
+		alignItems: "center",
+		marginLeft: "auto",
 	},
 	soft: {
 		color: colours.inkSoft,

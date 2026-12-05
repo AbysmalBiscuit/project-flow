@@ -103,15 +103,19 @@ export type ExpertTopic = {
 	score: number;
 };
 
-/** One link of evidence of an assertion. */
-export type ExpertEvidence = {
+/** One live assertion with its evidence, as the person and topic cards list it for grading. */
+export type ExpertAssertion = {
+	id: string;
+	person: string;
+	personName: string;
+	topic: string;
+	relation: string;
+	score: number;
+	pinned: boolean;
 	link: string;
 	kind: string;
-	relation: string;
 	author: string;
-	pinned: boolean;
 	at: string;
-	score: number;
 };
 
 /** The live assertions of one person on one topic, as one link. */
@@ -123,8 +127,8 @@ export type TopicLink = {
 	/** True when a pinned `not_involved` assertion removes the person from the topic. */
 	notInvolved: boolean;
 	relations: string[];
-	/** The evidence, newest first. */
-	evidence: ExpertEvidence[];
+	/** The number of live assertions of the link. */
+	count: number;
 };
 
 /** The interactions of two people, as one link. */
@@ -170,14 +174,8 @@ export type MergeProposal = {
 	keptCount: number;
 };
 
-/** `GET /api/expertise`: the expertise graph of the factory that serves it. */
-export type ExpertisePage = {
-	/** The factory that answered, or null when none did. */
-	factory: string | null;
-	/** True when every reachable factory answered the read with 404. */
-	notServed: boolean;
-	/** The reason of the factory that refused the read. */
-	refused: string | null;
+/** What the tab draws of one graph. */
+export type ExpertiseContent = {
 	people: ExpertPerson[];
 	topics: ExpertTopic[];
 	personLinks: PersonLink[];
@@ -186,28 +184,64 @@ export type ExpertisePage = {
 	merges: MergeProposal[];
 };
 
-/** A batch verdict or a merge decision: the reason of a refusal, "not served", null when no factory answered, or "done". */
-export type ExpertiseWriteResult =
-	"done" | "not served" | { refused: string } | null;
+/** `GET /api/expertise`: the stored expertise graph, and how the last read of it went. */
+export type ExpertisePage = ExpertiseContent & {
+	/** The factory that served the stored graph, or null when no graph is stored. */
+	factory: string | null;
+	/** When the factory served the stored graph. */
+	fetchedAt: string | null;
+	/** True while a read of the graph runs. */
+	refreshing: boolean;
+	/** True when every reachable factory answered the last read with 404. */
+	notServed: boolean;
+	/** The reason of the factory that refused the last read. */
+	refused: string | null;
+	/** The factory that refused the last read. */
+	refusedBy: string | null;
+	/** True when no factory answered the last read. */
+	unreachable: boolean;
+	/** The Slack member ID that corrections go out as, or null when the settings have none. */
+	author: string | null;
+};
 
-/** The page of a factory that gave no graph. */
-export function emptyExpertise(
-	factory: string | null,
-	notServed: boolean,
-	refused: string | null,
-): ExpertisePage {
-	return {
-		factory,
-		notServed,
-		refused,
-		people: [],
-		topics: [],
-		personLinks: [],
-		topicLinks: [],
-		batches: [],
-		merges: [],
-	};
-}
+/** A write to the factory: the reason of a refusal, "not served", null when no factory answered, or the answer. */
+export type ExpertiseWriteResult<T> =
+	{ done: T } | "not served" | { refused: string } | null;
+
+/** The relations that an assertion names, as the daemon spells them. */
+export const assertionRelation = z.enum([
+	"works_on",
+	"owns",
+	"decided",
+	"answered",
+	"asked_about",
+	"not_involved",
+]);
+
+/** The body of `POST /api/expertise/corrections`: pin how a person relates to a topic. */
+export const correctionBody = z.object({
+	person: z.string().min(1),
+	relation: assertionRelation,
+	topic: z.string().trim().min(1),
+});
+
+export type CorrectionBody = z.infer<typeof correctionBody>;
+
+/** The answer of `POST /expertise/corrections` of a daemon. */
+export const corrected = z.object({ id: z.string() });
+
+/** The evidence link of a correction that Lev sends from the tab. */
+export const correctionEvidence = "project-flow";
+
+/** The content of a factory that gave no graph. */
+export const emptyContent: ExpertiseContent = {
+	people: [],
+	topics: [],
+	personLinks: [],
+	topicLinks: [],
+	batches: [],
+	merges: [],
+};
 
 const pairKey = (first: string, second: string) =>
 	JSON.stringify([first, second].sort());
@@ -254,7 +288,7 @@ function topicLinks(live: ExpertiseGraph["assertions"]): TopicLink[] {
 			pinned: false,
 			notInvolved: false,
 			relations: [],
-			evidence: [],
+			count: 0,
 		};
 		const notInvolved = row.relation === "not_involved" && row.pinned;
 		link.notInvolved ||= notInvolved;
@@ -265,24 +299,13 @@ function topicLinks(live: ExpertiseGraph["assertions"]): TopicLink[] {
 		if (!link.relations.includes(row.relation)) {
 			link.relations.push(row.relation);
 		}
-		link.evidence.push({
-			link: row.evidence_link,
-			kind: row.evidence_kind,
-			relation: row.relation,
-			author: row.author,
-			pinned: row.pinned,
-			at: row.evidence_at,
-			score: row.score,
-		});
+		link.count += 1;
 		links.set(key, link);
 	}
 	return [...links.values()]
 		.map((link) => ({
 			...link,
 			score: link.notInvolved ? 0 : link.score,
-			evidence: link.evidence.toSorted((left, right) =>
-				right.at.localeCompare(left.at),
-			),
 		}))
 		.sort((left, right) => right.score - left.score);
 }
@@ -335,11 +358,8 @@ function reviewBatches(
 		);
 }
 
-/** The Expertise tab of the graph that `factory` served. */
-export function expertisePage(
-	graph: ExpertiseGraph,
-	factory: string,
-): ExpertisePage {
+/** What the Expertise tab draws of a graph. */
+export function expertiseContent(graph: ExpertiseGraph): ExpertiseContent {
 	const live = graph.assertions.filter((row) => row.state === "live");
 	const review = graph.assertions.filter((row) => row.state === "review");
 	const byTopic = topicLinks(live);
@@ -355,9 +375,6 @@ export function expertisePage(
 	}
 	const names = new Map(graph.people.map((person) => [person.id, person.name]));
 	return {
-		factory,
-		notServed: false,
-		refused: null,
 		people: graph.people.map((person) => ({
 			id: person.id,
 			name: person.name,
@@ -386,4 +403,99 @@ export function expertisePage(
 			keptCount: topicCounts.get(merge.kept) ?? 0,
 		})),
 	};
+}
+
+/** The live assertions of a person or of a topic, best score first. */
+export function assertionsOf(
+	graph: ExpertiseGraph,
+	of: { person: string } | { topic: string },
+): ExpertAssertion[] {
+	const names = new Map(graph.people.map((person) => [person.id, person.name]));
+	return graph.assertions
+		.filter(
+			(row) =>
+				row.state === "live" &&
+				("person" in of ? row.person === of.person : row.topic === of.topic),
+		)
+		.map((row) => ({
+			id: row.id,
+			person: row.person,
+			personName: names.get(row.person) ?? row.person,
+			topic: row.topic,
+			relation: row.relation,
+			score: row.score,
+			pinned: row.pinned,
+			link: row.evidence_link,
+			kind: row.evidence_kind,
+			author: row.author,
+			at: row.evidence_at,
+		}))
+		.sort(
+			(left, right) =>
+				right.score - left.score || left.id.localeCompare(right.id),
+		);
+}
+
+/** The graph after the daemon withdrew the assertion `id`. */
+export function withdrawn(graph: ExpertiseGraph, id: string): ExpertiseGraph {
+	return {
+		...graph,
+		assertions: graph.assertions.filter((row) => row.id !== id),
+	};
+}
+
+/** The graph after the daemon pinned the correction `id` that `author` wrote. A pin scores 1. */
+export function withCorrection(
+	graph: ExpertiseGraph,
+	correction: CorrectionBody & { id: string; author: string; at: string },
+): ExpertiseGraph {
+	const pinned: ExpertiseGraph["assertions"][number] = {
+		id: correction.id,
+		person: correction.person,
+		relation: correction.relation,
+		topic: correction.topic,
+		evidence_link: correctionEvidence,
+		evidence_at: correction.at,
+		evidence_kind: "human",
+		author: correction.author,
+		pinned: true,
+		state: "live",
+		created_at: correction.at,
+		batch: null,
+		parent: null,
+		thread: null,
+		score: 1,
+	};
+	return {
+		...graph,
+		assertions: [
+			...graph.assertions.filter((row) => row.id !== correction.id),
+			pinned,
+		],
+	};
+}
+
+/** The graph after the daemon released or discarded the batch. */
+export function batchMoved(
+	graph: ExpertiseGraph,
+	batch: string,
+	verdict: BatchVerdict,
+): ExpertiseGraph {
+	return {
+		...graph,
+		assertions: graph.assertions.flatMap((row) => {
+			if (row.batch !== batch || row.state !== "review") {
+				return [row];
+			}
+			return verdict === "release" ? [{ ...row, state: "live" as const }] : [];
+		}),
+	};
+}
+
+/** The graph after Lev decided the merge proposal. */
+export function mergeDecided(
+	graph: ExpertiseGraph,
+	id: string,
+): ExpertiseGraph {
+	return { ...graph, merges: graph.merges.filter((merge) => merge.id !== id) };
 }
