@@ -9,6 +9,7 @@ import type {
 	RunDetail,
 	ShownFactoryRun,
 } from "./domain.ts";
+import type { ExpertisePage } from "./expertise-page.ts";
 import {
 	type FactoriesPage,
 	factoryCheckMs,
@@ -154,6 +155,11 @@ export const pageQuery = {
 			queryKey: ["memories", repo, memoryId],
 			queryFn: () => fetchJson<MemoryHistoryAnswer>(memoryPath(repo, memoryId)),
 		}),
+	expertise: queryOptions({
+		queryKey: ["expertise"],
+		queryFn: () => fetchJson<ExpertisePage>("/api/expertise"),
+		placeholderData: (previous: ExpertisePage | undefined) => previous,
+	}),
 	savedInsights: queryOptions({
 		queryKey: ["saved-insights"],
 		queryFn: () => fetchJson<SavedInsights>("/api/insights/saved"),

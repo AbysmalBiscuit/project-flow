@@ -170,6 +170,7 @@ const links = [
 	{ href: "/retros", label: navLabel.retros },
 	{ href: "/insights", label: navLabel.insights },
 	{ href: "/memories", label: navLabel.memories, afterBreak: true },
+	{ href: "/expertise", label: navLabel.expertise },
 	{
 		href: "/needs-you",
 		label: navLabel.needsYou,

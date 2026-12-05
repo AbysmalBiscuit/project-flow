@@ -1,0 +1,267 @@
+import "@xyflow/react/dist/style.css";
+
+import * as stylex from "@stylexjs/stylex";
+import {
+	type Edge,
+	Handle,
+	type Node,
+	type NodeProps,
+	Position,
+	ReactFlow,
+	ReactFlowProvider,
+} from "@xyflow/react";
+import { useMemo } from "react";
+
+import { forcePlaces } from "./expertise-layout.ts";
+import {
+	colours,
+	measure,
+	radius,
+	space,
+	stateColours,
+	type,
+} from "./tokens.stylex.ts";
+import { cards } from "./ui-styles.ts";
+import { clsx } from "./ui.ts";
+
+const styles = stylex.create({
+	pane: {
+		height: measure.diagramPane,
+	},
+	node: {
+		position: "relative",
+		display: "flex",
+		flexDirection: "column",
+		alignItems: "center",
+		cursor: "pointer",
+		transitionProperty: "opacity",
+		transitionDuration: "120ms",
+	},
+	faded: { opacity: 0.18 },
+	dot: {
+		boxSizing: "border-box",
+		borderWidth: measure.focus,
+		borderStyle: "solid",
+		borderColor: colours.lineStrong,
+		borderRadius: radius.pill,
+		backgroundColor: colours.raised,
+	},
+	topic: {
+		borderRadius: radius.md,
+		backgroundColor: colours.surfaceMuted,
+	},
+	picked: {
+		outline: `${measure.focus} solid ${colours.focus}`,
+		outlineOffset: measure.focus,
+	},
+	label: {
+		marginTop: space.twoXs,
+		color: colours.ink,
+		fontSize: type.meta,
+		fontWeight: type.weight,
+		whiteSpace: "nowrap",
+	},
+	meta: {
+		color: colours.inkSoft,
+		fontSize: type.tag,
+		whiteSpace: "nowrap",
+	},
+	handle: {
+		position: "absolute",
+		top: "50%",
+		left: "50%",
+		opacity: 0,
+		pointerEvents: "none",
+	},
+});
+
+const tones = stylex.create({
+	t0: { borderColor: stateColours.inProgress },
+	t1: { borderColor: stateColours.inReview },
+	t2: { borderColor: stateColours.awaitingMerge },
+	t3: { borderColor: stateColours.done },
+	t4: { borderColor: colours.warn },
+	t5: { borderColor: colours.danger },
+	t6: { borderColor: colours.accent },
+	t7: { borderColor: stateColours.backlog },
+});
+
+const toneList = [
+	tones.t0,
+	tones.t1,
+	tones.t2,
+	tones.t3,
+	tones.t4,
+	tones.t5,
+	tones.t6,
+	tones.t7,
+];
+
+export type GraphNode = {
+	id: string;
+	label: string;
+	meta: string | null;
+	kind: "person" | "topic";
+	/** The share of the largest score, from 0 to 1. */
+	size: number;
+	/** The index of the group colour, or null for none. */
+	tone: number | null;
+};
+
+export type GraphLink = {
+	id: string;
+	source: string;
+	target: string;
+	/** The share of the largest weight, from 0 to 1. */
+	weight: number;
+	dashed: boolean;
+};
+
+type DotData = GraphNode & {
+	faded: boolean;
+	picked: boolean;
+	diameter: number;
+};
+
+function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
+	return (
+		<div
+			className={clsx(styles.node, data.faded && styles.faded)}
+			data-expertise-node={data.id}
+		>
+			<div
+				className={clsx(
+					styles.dot,
+					data.kind === "topic" && styles.topic,
+					data.tone !== null && toneList[data.tone % toneList.length],
+					data.picked && styles.picked,
+				)}
+				style={{ width: data.diameter, height: data.diameter }}
+			/>
+			<Handle
+				type="target"
+				position={Position.Top}
+				className={clsx(styles.handle)}
+				style={{ top: data.diameter / 2 }}
+			/>
+			<Handle
+				type="source"
+				position={Position.Bottom}
+				className={clsx(styles.handle)}
+				style={{ top: data.diameter / 2 }}
+			/>
+			<span className={clsx(styles.label)}>{data.label}</span>
+			{data.meta === null ? null : (
+				<span className={clsx(styles.meta)}>{data.meta}</span>
+			)}
+		</div>
+	);
+}
+
+const nodeTypes = { dot: Dot };
+
+const diameterOf = (node: GraphNode) =>
+	(node.kind === "topic" ? 18 : 14) + node.size * 30;
+
+/** A force graph of people and topics. A pick fades each node that no link joins to the picked node. */
+export function ExpertiseGraph({
+	nodes,
+	links,
+	picked,
+	onPick,
+	label,
+}: {
+	nodes: readonly GraphNode[];
+	links: readonly GraphLink[];
+	picked: string | null;
+	onPick: (id: string | null) => void;
+	label: string;
+}) {
+	const places = useMemo(
+		() =>
+			forcePlaces(
+				nodes.map((node) => ({ id: node.id, radius: diameterOf(node) / 2 })),
+				links.map((link) => ({
+					source: link.source,
+					target: link.target,
+					strength: link.weight,
+				})),
+			),
+		[nodes, links],
+	);
+	const near = useMemo(() => {
+		if (picked === null) {
+			return null;
+		}
+		const found = new Set([picked]);
+		for (const link of links) {
+			if (link.source === picked) found.add(link.target);
+			if (link.target === picked) found.add(link.source);
+		}
+		return found;
+	}, [links, picked]);
+	const flowNodes = useMemo(
+		(): Node<DotData, "dot">[] =>
+			nodes.map((node) => {
+				const diameter = diameterOf(node);
+				const place = places.get(node.id) ?? { x: 0, y: 0 };
+				return {
+					id: node.id,
+					type: "dot",
+					position: { x: place.x - diameter / 2, y: place.y - diameter / 2 },
+					data: {
+						...node,
+						diameter,
+						faded: near !== null && !near.has(node.id),
+						picked: node.id === picked,
+					},
+				};
+			}),
+		[nodes, places, near, picked],
+	);
+	const flowEdges = useMemo(
+		(): Edge[] =>
+			links.map((link) => {
+				const lit =
+					near === null ||
+					(near.has(link.source) &&
+						near.has(link.target) &&
+						(link.source === picked || link.target === picked));
+				return {
+					id: link.id,
+					source: link.source,
+					target: link.target,
+					type: "straight",
+					style: {
+						strokeWidth: 1 + link.weight * 5,
+						opacity: lit ? 0.35 + link.weight * 0.5 : 0.06,
+						...(link.dashed ? { strokeDasharray: "4 4" } : {}),
+					},
+				};
+			}),
+		[links, near, picked],
+	);
+	return (
+		<section className={clsx(cards.graph, styles.pane)} aria-label={label}>
+			<ReactFlowProvider>
+				<ReactFlow
+					nodes={flowNodes}
+					edges={flowEdges}
+					nodeTypes={nodeTypes}
+					nodesDraggable={false}
+					nodesConnectable={false}
+					elementsSelectable={false}
+					zoomOnDoubleClick={false}
+					onNodeClick={(_event, node) =>
+						onPick(node.id === picked ? null : node.id)
+					}
+					onPaneClick={() => onPick(null)}
+					minZoom={0.05}
+					fitView
+					fitViewOptions={{ padding: 0.1 }}
+					proOptions={{ hideAttribution: true }}
+				/>
+			</ReactFlowProvider>
+		</section>
+	);
+}

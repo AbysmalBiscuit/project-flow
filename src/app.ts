@@ -12,6 +12,7 @@ import {
 	saveConfiguration,
 } from "./configuration.ts";
 import { eventStream } from "./event-stream.ts";
+import { expertiseRoutes } from "./expertise-routes.ts";
 import { factoriesRoutes } from "./factories-routes.ts";
 import { factoryReader } from "./factories.ts";
 import { hostSampleMs } from "./factory-host.ts";
@@ -606,6 +607,7 @@ export async function start(options: StartOptions): Promise<Running> {
 			pathname === "/verification" ||
 			pathname === "/retros" ||
 			pathname === "/memories" ||
+			pathname === "/expertise" ||
 			pathname === "/insights"
 		) {
 			return undefined;
@@ -642,6 +644,7 @@ export async function start(options: StartOptions): Promise<Running> {
 				"/verification": pageResponse,
 				"/retros": pageResponse,
 				"/memories": pageResponse,
+				"/expertise": pageResponse,
 				"/insights": pageResponse,
 				"/api/overview": {
 					GET: () => {
@@ -788,6 +791,7 @@ export async function start(options: StartOptions): Promise<Running> {
 					recordRuns,
 				}),
 				...memoriesRoutes({ factories }),
+				...expertiseRoutes({ factories }),
 				...replyRoutes({
 					trackerOf,
 					pollOptions,

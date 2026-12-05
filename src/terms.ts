@@ -123,6 +123,7 @@ export const navLabel = {
 	verification: "Verification",
 	retros: "Retros",
 	memories: "Memories",
+	expertise: "Expertise",
 	insights: "Insights",
 	refreshing: "Refreshing",
 	settings: "Settings",

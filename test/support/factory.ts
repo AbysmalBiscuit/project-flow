@@ -36,9 +36,11 @@ const writePaths = [
 	/^\/runs\/[^/]+\/archive$/,
 	/^\/repos\/[^/]+\/[^/]+\/memories\/[^/]+\/(votes|supersede|undo|suppress|restore)$/,
 	/^\/repos\/[^/]+\/[^/]+\/memories\/merges$/,
+	/^\/expertise\/batches\/[^/]+\/(release|discard)$/,
+	/^\/expertise\/merges\/[^/]+$/,
 ];
 
-/** True for a read, and for a run start, answer, steer, cancel, resume, restart, delete, archive, memory vote, memory correction or memory merge POST: the only writes that the app may send to a factory. */
+/** True for a read, and for a run start, answer, steer, cancel, resume, restart, delete, archive, memory vote, memory correction, memory merge, expertise batch verdict or expertise merge decision POST: the only writes that the app may send to a factory. */
 export function readOrRunWrite(request: FactoryRequest): boolean {
 	const { pathname } = new URL(request.url);
 	return (
