@@ -49,6 +49,21 @@ export const shortcuts = {
 		label: "Drag-select tickets into focus",
 		keys: ["Shift", "Drag"],
 	},
+	pickExpertNode: {
+		group: "Expertise",
+		label: "Add or remove a node from the selection",
+		keys: ["Shift", "Click"],
+	},
+	pickExpertArea: {
+		group: "Expertise",
+		label: "Drag-select nodes into the selection",
+		keys: ["Shift", "Drag"],
+	},
+	clearExpertPicks: {
+		group: "Expertise",
+		label: "Clear the node selection",
+		combo: { code: "Escape" },
+	},
 	openRun: {
 		group: "Graph",
 		label: "Open the latest run of a ticket",

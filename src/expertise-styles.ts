@@ -18,6 +18,9 @@ export const styles = stylex.create({
 			[media.phone]: "auto",
 		},
 	},
+	splitSolo: {
+		gridTemplateColumns: "minmax(0, 1fr)",
+	},
 	stage: {
 		display: "flex",
 		flexDirection: "column",

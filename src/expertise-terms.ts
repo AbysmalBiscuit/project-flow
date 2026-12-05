@@ -15,8 +15,6 @@ export const expertiseCopy = {
 		`${factory} refused the expertise graph read: ${reason}`,
 	noPeople: "The expertise graph has no person with a topic or a link yet.",
 	noTopics: "The expertise graph has no topic with a person yet.",
-	pickPerson: "Pick a person to see what they know and who they work with.",
-	pickTopic: "Pick a topic or a person.",
 	allTopLevel: "All top-level topics",
 	topLevel: "Top-level topic",
 	knows: "Knows",

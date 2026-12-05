@@ -2,7 +2,12 @@ import * as stylex from "@stylexjs/stylex";
 import { useMemo } from "react";
 
 import { board } from "./board-styles.ts";
-import { PersonCard, type Picked, TopicCard } from "./expertise-cards.tsx";
+import {
+	PersonCard,
+	type Picked,
+	type Picks,
+	TopicCard,
+} from "./expertise-cards.tsx";
 import {
 	type ExpertiseFilter,
 	filterCount,
@@ -28,7 +33,7 @@ import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import { clsx } from "./ui.ts";
 
-export type { Picked };
+export type { Picked, Picks };
 
 /** True for a person who is still at the company. */
 function withLeftOff(page: ExpertisePage, personId: string): boolean {
@@ -41,19 +46,28 @@ const peoplePerTopic = 3;
 const personNode = (id: string) => `person:${id}`;
 const topicNode = (name: string) => `topic:${name}`;
 
-function pickedOf(node: string | null): Picked {
-	if (node === null) return null;
+function pickOf(node: string): NonNullable<Picked> {
 	const [kind, ...rest] = node.split(":");
 	const id = rest.join(":");
 	return kind === "topic" ? { kind, id } : { kind: "person", id };
 }
 
-function nodeOf(picked: Picked): string | null {
-	if (picked === null) return null;
-	return picked.kind === "person"
-		? personNode(picked.id)
-		: topicNode(picked.id);
+const nodeOf = (pick: NonNullable<Picked>) =>
+	pick.kind === "person" ? personNode(pick.id) : topicNode(pick.id);
+
+/** The props that tie a graph to the picks of the page. */
+function graphPicks(picked: Picks, onPick: (picked: Picks) => void) {
+	return {
+		picked: picked.map(nodeOf),
+		onPick: (nodes: readonly string[]) => onPick(nodes.map(pickOf)),
+	};
 }
+
+/** A card link picks only the node it names. */
+const pickOne =
+	(onPick: (picked: Picks) => void) =>
+	(pick: Picked): void =>
+		onPick(pick === null ? [] : [pick]);
 
 const share = (value: number, largest: number) =>
 	largest <= 0 ? 0 : Math.min(1, value / largest);
@@ -87,23 +101,19 @@ function personGraphNode(
 function Detail({
 	page,
 	picked,
-	empty,
 	onPick,
 }: {
 	page: ExpertisePage;
-	picked: Picked;
-	empty: string;
+	picked: NonNullable<Picked>;
 	onPick: (picked: Picked) => void;
 }) {
 	const topic =
-		picked?.kind === "topic"
+		picked.kind === "topic"
 			? page.topics.find((item) => item.name === picked.id)
 			: undefined;
 	return (
 		<div className={clsx(styles.detail)}>
-			{picked === null ? (
-				<p className={clsx(styles.note)}>{empty}</p>
-			) : picked.kind === "person" ? (
+			{picked.kind === "person" ? (
 				<PersonCard page={page} personId={picked.id} onPick={onPick} />
 			) : topic === undefined ? null : (
 				<TopicCard page={page} topic={topic} onPick={onPick} />
@@ -224,8 +234,8 @@ export function PeopleView({
 	grouped,
 }: {
 	page: ExpertisePage;
-	picked: Picked;
-	onPick: (picked: Picked) => void;
+	picked: Picks;
+	onPick: (picked: Picks) => void;
 	filter: ExpertiseFilter;
 	grouped: boolean;
 }) {
@@ -299,6 +309,7 @@ export function PeopleView({
 			})),
 		};
 	}, [page, filter, grouped]);
+	const last = picked.at(-1);
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>
@@ -309,22 +320,18 @@ export function PeopleView({
 		);
 	}
 	return (
-		<div className={clsx(styles.split)}>
+		<div className={clsx(styles.split, last === undefined && styles.splitSolo)}>
 			<ExpertiseGraph
 				id="expertise-people"
 				nodes={nodes}
 				links={links}
-				picked={nodeOf(picked)}
-				onPick={(node) => onPick(pickedOf(node))}
+				{...graphPicks(picked, onPick)}
 				label={expertiseCopy.views.people}
 				legend={<PeopleLegend teams={teams} />}
 			/>
-			<Detail
-				page={page}
-				picked={picked}
-				empty={expertiseCopy.pickPerson}
-				onPick={onPick}
-			/>
+			{last === undefined ? null : (
+				<Detail page={page} picked={last} onPick={pickOne(onPick)} />
+			)}
 		</div>
 	);
 }
@@ -396,8 +403,8 @@ export function TopicsView({
 	grouped,
 }: {
 	page: ExpertisePage;
-	picked: Picked;
-	onPick: (picked: Picked) => void;
+	picked: Picks;
+	onPick: (picked: Picks) => void;
 	filter: ExpertiseFilter;
 	grouped: boolean;
 }) {
@@ -529,6 +536,7 @@ export function TopicsView({
 			links: [...parentLinks, ...knowLinks],
 		};
 	}, [page, filter, grouped]);
+	const last = picked.at(-1);
 	if (nodes.length === 0) {
 		return (
 			<p className={clsx(styles.note)}>
@@ -539,22 +547,18 @@ export function TopicsView({
 		);
 	}
 	return (
-		<div className={clsx(styles.split)}>
+		<div className={clsx(styles.split, last === undefined && styles.splitSolo)}>
 			<ExpertiseGraph
 				id="expertise-topics"
 				nodes={nodes}
 				links={links}
-				picked={nodeOf(picked)}
-				onPick={(node) => onPick(pickedOf(node))}
+				{...graphPicks(picked, onPick)}
 				label={expertiseCopy.views.topics}
 				legend={<TopicsLegend withPeople={filter.withPeople} />}
 			/>
-			<Detail
-				page={page}
-				picked={picked}
-				empty={expertiseCopy.pickTopic}
-				onPick={onPick}
-			/>
+			{last === undefined ? null : (
+				<Detail page={page} picked={last} onPick={pickOne(onPick)} />
+			)}
 		</div>
 	);
 }

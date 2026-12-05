@@ -15,7 +15,7 @@ import type { ExpertisePage } from "./expertise-page.ts";
 import { ReviewView } from "./expertise-review.tsx";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
-import { PeopleView, type Picked, TopicsView } from "./expertise-views.tsx";
+import { PeopleView, type Picks, TopicsView } from "./expertise-views.tsx";
 import { PageLoading } from "./loading.tsx";
 import { ToolbarHeader, ViewSegments } from "./page-toolbar.tsx";
 import { RefreshButton } from "./poll-freshness.tsx";
@@ -64,7 +64,7 @@ function Status({ page }: { page: ExpertisePage }) {
 export function Page() {
 	const [param, setParam] = useUrlParam("view");
 	const view: ExpertiseView = isView(param) ? param : "people";
-	const [picked, setPicked] = useState<Picked>(null);
+	const [picked, setPicked] = useState<Picks>([]);
 	const [filter, setFilter] = useState<ExpertiseFilter>(defaultFilter);
 	const [filterOpen, setFilterOpen] = useState(false);
 	const [groupBy, setGroupBy] = useState<"none" | "team">("none");
