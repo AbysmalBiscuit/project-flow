@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.5](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.4...v0.1.5) (2026-12-05)
+
+
+### Features
+
+* **expertise:** cached graph with assertion grading ([#915](https://github.com/AbysmalBiscuit/project-flow/issues/915)) ([e4b25e0](https://github.com/AbysmalBiscuit/project-flow/commit/e4b25e060101b802578021852baa8183580f17c2))
+* **expertise:** filters, search, team grouping and graph panels ([#917](https://github.com/AbysmalBiscuit/project-flow/issues/917)) ([64e066a](https://github.com/AbysmalBiscuit/project-flow/commit/64e066a6911bc26aa4bbe91598c80d078be636b0))
+* **expertise:** pick several graph nodes and open the panel on a pick ([#918](https://github.com/AbysmalBiscuit/project-flow/issues/918)) ([2dcf070](https://github.com/AbysmalBiscuit/project-flow/commit/2dcf0700d9feb23206b28da55260a41d4013f3a1))
+* **memories:** bulk actions on a selection of memories ([#920](https://github.com/AbysmalBiscuit/project-flow/issues/920)) ([c7db52a](https://github.com/AbysmalBiscuit/project-flow/commit/c7db52ab0b42787422178938731118d4989b402c))
+* **memories:** hover looks and tooltips on memory buttons ([#919](https://github.com/AbysmalBiscuit/project-flow/issues/919)) ([dd826aa](https://github.com/AbysmalBiscuit/project-flow/commit/dd826aa9f7847fb23ca25f8586799563809e78bf))
+
 ## [0.1.4](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.3...v0.1.4) (2026-12-05)
 
 
