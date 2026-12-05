@@ -16,7 +16,11 @@ import type { MemoryRepo, MemoryRow } from "./memories-page.ts";
 import { styles } from "./memories-styles.ts";
 import { memoriesCopy } from "./memories-terms.ts";
 import { type MemoryTab, memoryTabs } from "./memories-view.ts";
-import { useMemoryMerge } from "./queries-memories.ts";
+import {
+	type MemoryBulkAction,
+	useMemoryBulk,
+	useMemoryMerge,
+} from "./queries-memories.ts";
 import { TextInput } from "./text-input.tsx";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
@@ -111,38 +115,83 @@ function matchesQuery(row: MemoryRow, query: string): boolean {
 	);
 }
 
-function MergeBar({
+function SelectionActions({
 	repo,
-	ids,
+	rows,
 	onMerged,
 }: {
 	repo: string;
-	ids: string[];
+	rows: readonly MemoryRow[];
 	onMerged: (id: string) => void;
 }) {
 	const merge = useMemoryMerge(repo);
-	const [open, setOpen] = useState(false);
+	const bulk = useMemoryBulk(repo);
+	const [dialog, setDialog] = useState<"merge" | "suppress" | "restore" | null>(
+		null,
+	);
 	const [text, setText] = useState("");
+	const ids = rows.map((row) => row.id);
+	const inSearch = rows
+		.filter((row) => row.state !== "superseded" && row.state !== "suppressed")
+		.map((row) => row.id);
+	const suppressed = rows
+		.filter((row) => row.state === "suppressed")
+		.map((row) => row.id);
+	const busy = merge.isPending || bulk.isPending;
+	const apply = (targets: readonly string[], action: MemoryBulkAction) =>
+		bulk.mutate({ ids: targets, action });
 	const closeDialog = () => {
-		setOpen(false);
+		setDialog(null);
 		setText("");
 	};
+	const dialogId = `memory-selection-dialog-${repo.replaceAll("/", "-")}`;
 	return (
 		<>
 			<div className={clsx(styles.actions)}>
 				<Button
+					label={memoriesCopy.voteFor}
+					tooltip={memoriesCopy.bulkVoteForTip}
+					disabled={busy}
+					onClick={() => apply(ids, { kind: "vote", stance: "for" })}
+				/>
+				<Button
+					label={memoriesCopy.voteAgainst}
+					tooltip={memoriesCopy.bulkVoteAgainstTip}
+					disabled={busy}
+					onClick={() => apply(ids, { kind: "vote", stance: "against" })}
+				/>
+				{inSearch.length > 0 ? (
+					<Button
+						label={memoriesCopy.bulkSuppress(inSearch.length)}
+						tooltip={memoriesCopy.bulkSuppressTip}
+						disabled={busy}
+						onClick={() => setDialog("suppress")}
+					/>
+				) : null}
+				{suppressed.length > 0 ? (
+					<Button
+						label={memoriesCopy.bulkRestore(suppressed.length)}
+						tooltip={memoriesCopy.bulkRestoreTip}
+						disabled={busy}
+						onClick={() => setDialog("restore")}
+					/>
+				) : null}
+				<Button
 					label={memoriesCopy.merge(ids.length)}
 					tooltip={memoriesCopy.mergeTip}
-					disabled={merge.isPending}
-					onClick={() => setOpen(true)}
+					disabled={busy}
+					onClick={() => setDialog("merge")}
 				/>
 			</div>
 			{merge.isError ? (
 				<p className={clsx(styles.warn)}>{merge.error.message}</p>
 			) : null}
+			{bulk.isError ? (
+				<p className={clsx(styles.warn)}>{bulk.error.message}</p>
+			) : null}
 			<ConfirmDialog
-				id={`memory-merge-dialog-${repo.replaceAll("/", "-")}`}
-				open={open}
+				id={`${dialogId}-merge`}
+				open={dialog === "merge"}
 				title={memoriesCopy.mergeTitle}
 				body={memoriesCopy.mergeBody(ids.length)}
 				confirmLabel={memoriesCopy.merge(ids.length)}
@@ -168,6 +217,30 @@ function MergeBar({
 					onChange={(event) => setText(event.target.value)}
 				/>
 			</ConfirmDialog>
+			<ConfirmDialog
+				id={`${dialogId}-suppress`}
+				open={dialog === "suppress"}
+				title={memoriesCopy.bulkSuppressTitle(inSearch.length)}
+				body={memoriesCopy.bulkSuppressBody}
+				confirmLabel={memoriesCopy.bulkSuppress(inSearch.length)}
+				onCancel={closeDialog}
+				onConfirm={() => {
+					apply(inSearch, { kind: "correct", correction: "suppress" });
+					closeDialog();
+				}}
+			/>
+			<ConfirmDialog
+				id={`${dialogId}-restore`}
+				open={dialog === "restore"}
+				title={memoriesCopy.bulkRestoreTitle(suppressed.length)}
+				body={memoriesCopy.bulkRestoreBody}
+				confirmLabel={memoriesCopy.bulkRestore(suppressed.length)}
+				onCancel={closeDialog}
+				onConfirm={() => {
+					apply(suppressed, { kind: "correct", correction: "restore" });
+					closeDialog();
+				}}
+			/>
 		</>
 	);
 }
@@ -331,9 +404,9 @@ export function RepoMemories({
 								tone="quiet"
 								onClick={onClear}
 							/>
-							<MergeBar
+							<SelectionActions
 								repo={repo.repo}
-								ids={[...selected]}
+								rows={rows.filter((row) => selected.includes(row.id))}
 								onMerged={onMerged}
 							/>
 						</div>

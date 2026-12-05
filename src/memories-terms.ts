@@ -89,5 +89,19 @@ export const memoriesCopy = {
 	noMatch: "No memory matches.",
 	selected: (count: number): string => `${count} selected`,
 	clear: "Clear",
+	bulkVoteForTip: "Vote that each selected memory is right.",
+	bulkVoteAgainstTip: "Vote that each selected memory is wrong.",
+	bulkSuppress: (count: number): string => `Suppress ${count}`,
+	bulkSuppressTip:
+		"Take each selected memory out of search until a person restores it.",
+	bulkSuppressTitle: (count: number): string => `Suppress ${count} memories?`,
+	bulkSuppressBody: "The memories leave search until a person restores them.",
+	bulkRestore: (count: number): string => `Restore ${count}`,
+	bulkRestoreTip:
+		"Bring each selected suppressed memory back into search, unverified.",
+	bulkRestoreTitle: (count: number): string => `Restore ${count} memories?`,
+	bulkRestoreBody: "The memories come back into search, unverified.",
+	bulkFailed: (failed: number, total: number): string =>
+		`${failed} of ${total} memories did not reach the factory.`,
 	addMore: "Add more with Ctrl click or Shift click.",
 } as const;

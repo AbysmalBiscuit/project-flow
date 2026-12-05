@@ -70,6 +70,50 @@ export function useMemoryCorrection(repo: string, memoryId: string) {
 	});
 }
 
+/** One vote or correction that a selection applies to each of its memories. */
+export type MemoryBulkAction =
+	| { kind: "vote"; stance: MemoryStance }
+	| { kind: "correct"; correction: "suppress" | "restore" };
+
+/** Applies one action to several memories, and fails with a count when some do not reach the factory. */
+export function useMemoryBulk(repo: string) {
+	const storeAnswer = useStoreMemoryAnswer(repo);
+	return useMutation({
+		mutationFn: async ({
+			ids,
+			action,
+		}: {
+			ids: readonly string[];
+			action: MemoryBulkAction;
+		}) => {
+			const results = await Promise.allSettled(
+				ids.map((id) =>
+					action.kind === "vote"
+						? postMemory(
+								`${memoryPath(repo, id)}/votes`,
+								{ stance: action.stance },
+								memoriesCopy.voteFailed,
+							)
+						: postMemory(
+								`${memoryPath(repo, id)}/${action.correction}`,
+								{},
+								memoriesCopy.correctionFailed,
+							),
+				),
+			);
+			for (const result of results) {
+				if (result.status === "fulfilled") {
+					storeAnswer(result.value);
+				}
+			}
+			const failed = results.filter((result) => result.status === "rejected");
+			if (failed.length > 0) {
+				throw new Error(memoriesCopy.bulkFailed(failed.length, ids.length));
+			}
+		},
+	});
+}
+
 export function useMemoryMerge(repo: string) {
 	const storeAnswer = useStoreMemoryAnswer(repo);
 	return useMutation({
