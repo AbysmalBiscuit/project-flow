@@ -69,6 +69,7 @@ export const memoriesCopy = {
 		verified: "Verified",
 		suppressed: "Suppressed",
 		superseded: "Superseded",
+		merges: "Suggested merges",
 	},
 	repos: "Repos",
 	filterRepos: "Filter repos",
@@ -104,10 +105,6 @@ export const memoriesCopy = {
 	bulkFailed: (failed: number, total: number): string =>
 		`${failed} of ${total} memories did not reach the factory.`,
 	addMore: "Add more with Ctrl click or Shift click.",
-	suggestedMerges: "Suggested merges",
-	suggestedMergesTip:
-		"Show the groups of memories that the workcell checks find to hold one claim.",
-	allMemories: "All memories",
 	findMerges: "Find suggested merges",
 	findAgain: "Check again",
 	findMergesTip:

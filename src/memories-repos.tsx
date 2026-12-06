@@ -255,33 +255,39 @@ export function RepoMemories({
 }) {
 	const [query, setQuery] = useState("");
 	const [kind, setKind] = useState("all");
-	const [showMerges, setShowMerges] = useState(false);
 	const [paging, setPaging] = useState({ page: 0, key: "" });
 	const anchor = useRef<string | null>(null);
 	// A selection keeps its memories when the list moves to another page.
 	const seen = useRef(new Map<string, MemoryRow>());
 
+	const showMerges = tab === "merges";
+	const review = useQuery(pageQuery.memoryReview(repo.repo));
 	const text = useDeferredValue(query.trim());
 	const key = `${repo.repo}|${tab}|${text}|${kind}`;
 	const page = paging.key === key ? paging.page : 0;
-	const list = useQuery(
-		pageQuery.memoryList(repo.repo, {
-			...(tab === "all" ? {} : { state: tab }),
+	const list = useQuery({
+		...pageQuery.memoryList(repo.repo, {
+			...(tab === "all" || showMerges ? {} : { state: tab }),
 			...(kind === "all" ? {} : { kind }),
 			...(text === "" ? {} : { text }),
 			page,
 		}),
-	);
+		enabled: !showMerges,
+	});
 	const rows = list.data?.rows ?? [];
 	for (const row of rows) {
 		seen.current.set(row.id, row);
 	}
 	const counts = list.data?.counts ?? repo.counts;
 	const pages = Math.ceil((list.data?.total ?? 0) / memoriesPageSize);
-	const countOf = (item: MemoryTab): number =>
-		item === "all"
-			? Object.values(counts).reduce((sum, count) => sum + count, 0)
-			: (counts[item] ?? 0);
+	const countOf = (item: MemoryTab): number | null =>
+		item === "merges"
+			? review.data?.state === "done"
+				? review.data.groups.length
+				: null
+			: item === "all"
+				? Object.values(counts).reduce((sum, count) => sum + count, 0)
+				: (counts[item] ?? 0);
 
 	const pick = (next: Picked) => {
 		anchor.current = next.id;
@@ -323,61 +329,49 @@ export function RepoMemories({
 				<p className={clsx(styles.empty)}>{notice}</p>
 			) : (
 				<>
+					<div className={clsx(repoStyles.tabs)} role="tablist">
+						{memoryTabs.map((item) => {
+							const count = countOf(item);
+							return (
+								<button
+									key={item}
+									type="button"
+									role="tab"
+									aria-selected={item === tab}
+									className={clsx(
+										repoStyles.tab,
+										item === tab && repoStyles.tabOn,
+									)}
+									onClick={() => onTab(item)}
+								>
+									{count === null
+										? memoriesCopy.tabs[item]
+										: `${memoriesCopy.tabs[item]} ${count}`}
+								</button>
+							);
+						})}
+					</div>
 					{showMerges ? null : (
-						<div className={clsx(repoStyles.tabs)} role="tablist">
-							{memoryTabs.map((item) => {
-								const count = countOf(item);
-								return (
-									<button
-										key={item}
-										type="button"
-										role="tab"
-										aria-selected={item === tab}
-										className={clsx(
-											repoStyles.tab,
-											item === tab && repoStyles.tabOn,
-										)}
-										onClick={() => onTab(item)}
-									>
-										{`${memoriesCopy.tabs[item]} ${count}`}
-									</button>
-								);
-							})}
+						<div className={clsx(repoStyles.toolbar)}>
+							<TextInput
+								type="search"
+								icon="search"
+								aria-label={memoriesCopy.search}
+								placeholder={memoriesCopy.search}
+								value={query}
+								width={repoStyles.search}
+								onChange={(event) => setQuery(event.target.value)}
+							/>
+							<Dropdown
+								id="memories-kind"
+								label={memoriesCopy.allKinds}
+								value={kind}
+								choices={kindChoices}
+								onChange={setKind}
+								steadyWidth
+							/>
 						</div>
 					)}
-					<div className={clsx(repoStyles.toolbar)}>
-						{showMerges ? null : (
-							<>
-								<TextInput
-									type="search"
-									icon="search"
-									aria-label={memoriesCopy.search}
-									placeholder={memoriesCopy.search}
-									value={query}
-									width={repoStyles.search}
-									onChange={(event) => setQuery(event.target.value)}
-								/>
-								<Dropdown
-									id="memories-kind"
-									label={memoriesCopy.allKinds}
-									value={kind}
-									choices={kindChoices}
-									onChange={setKind}
-									steadyWidth
-								/>
-							</>
-						)}
-						<Button
-							label={
-								showMerges
-									? memoriesCopy.allMemories
-									: memoriesCopy.suggestedMerges
-							}
-							tooltip={memoriesCopy.suggestedMergesTip}
-							tone="quiet"
-							onClick={() => setShowMerges(!showMerges)}
-						/>
-					</div>
 					{showMerges ? (
 						<SuggestedMerges
 							repo={repo.repo}
