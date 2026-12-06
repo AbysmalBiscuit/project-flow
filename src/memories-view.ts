@@ -1,4 +1,4 @@
-/** The state tabs of the Memories page. `all` shows every memory. */
+/** The tabs of the Memories page. `all` shows every memory, each state tab shows the memories in that state, and `merges` shows the groups that the newest review suggests to merge. */
 export const memoryTabs = [
 	"all",
 	"conflicting",
@@ -6,6 +6,7 @@ export const memoryTabs = [
 	"verified",
 	"suppressed",
 	"superseded",
+	"merges",
 ] as const;
 
 export type MemoryTab = (typeof memoryTabs)[number];
