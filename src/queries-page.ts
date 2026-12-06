@@ -182,7 +182,7 @@ export const pageQuery = {
 			},
 			placeholderData: keepPreviousData,
 		}),
-	/** The newest checks-only review of `repo`, read again every 2 s while it runs. */
+	/** The newest duplicates-only review of `repo`, read again every 2 s while it runs. */
 	memoryReview: (repo: string) =>
 		queryOptions({
 			queryKey: ["memories", "review", repo],

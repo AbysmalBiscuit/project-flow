@@ -108,7 +108,7 @@ export const memoriesCopy = {
 	findMerges: "Find suggested merges",
 	findAgain: "Check again",
 	findMergesTip:
-		"Run the workcell memory checks, with no agent, to group the memories that hold one claim.",
+		"Run the workcell duplicate check, with no agent, to group the memories that hold one claim.",
 	checking: "Workcell checks the memories of the repo.",
 	reading: "Workcell reads the memories of the repo.",
 	checked: (checked: number, total: number): string =>
