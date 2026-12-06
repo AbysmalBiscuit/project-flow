@@ -57,7 +57,12 @@ test("a repo with no review has no suggested merge", async () => {
 			app.base,
 			"/api/memories/acme/widget/reviews/latest",
 		);
-		expect(answer).toEqual({ state: "none", error: null, groups: [] });
+		expect(answer).toEqual({
+			state: "none",
+			error: null,
+			groups: [],
+			progress: null,
+		});
 	} finally {
 		await app.stop();
 	}
@@ -105,14 +110,19 @@ test("a checks-only review gives each duplicate group of memories as a suggested
 	}
 });
 
-test("a running review has no group yet", async () => {
+test("a running review has no group yet, and gives how far its checks have got", async () => {
 	const app = await appWith(
 		{
 			[reviewsPath]: (_url: URL, method: string) =>
 				method === "POST"
 					? Response.json({ id: "rev-1" }, { status: 202 })
 					: null,
-			[`${reviewsPath}/rev-1`]: { ...doneJob, state: "running", findings: [] },
+			[`${reviewsPath}/rev-1`]: {
+				...doneJob,
+				state: "running",
+				findings: [],
+				progress: { step: "checking", checked: 340, total: 1200 },
+			},
 		},
 		[],
 	);
@@ -122,7 +132,12 @@ test("a running review has no group yet", async () => {
 			app.base,
 			"/api/memories/acme/widget/reviews/latest",
 		);
-		expect(answer).toEqual({ state: "running", error: null, groups: [] });
+		expect(answer).toEqual({
+			state: "running",
+			error: null,
+			groups: [],
+			progress: { step: "checking", checked: 340, total: 1200 },
+		});
 	} finally {
 		await app.stop();
 	}

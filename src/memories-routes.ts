@@ -119,27 +119,26 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 				const repo = `${owner}/${name}`;
 				const reviewId = latestReview.get(repo);
 				if (reviewId === undefined) {
-					return Response.json(reviewAnswer("none", null, []));
+					return Response.json(reviewAnswer({ state: "none" }));
 				}
 				const job = await options.factories.review(repo, reviewId);
 				if (job === null || job === "not served") {
 					return Response.json(
-						reviewAnswer(
-							"failed",
-							"the factory did not answer the review read",
-							[],
-						),
+						reviewAnswer({
+							state: "failed",
+							error: "the factory did not answer the review read",
+						}),
 					);
 				}
 				if (job.state !== "done") {
-					return Response.json(reviewAnswer(job.state, job.error, []));
+					return Response.json(reviewAnswer(job));
 				}
 				const listed = await options.factories.memories(
 					repo,
 					new URLSearchParams(),
 				);
 				return Response.json(
-					reviewAnswer("done", null, duplicateGroups(job, listed)),
+					reviewAnswer({ ...job, groups: duplicateGroups(job, listed) }),
 				);
 			},
 		},
@@ -294,12 +293,14 @@ function historyResponse(
 	return Response.json(historyAnswer(repo, history, false));
 }
 
-function reviewAnswer(
-	state: MemoryReviewAnswer["state"],
-	error: string | null,
-	groups: MemoryRow[][],
-): MemoryReviewAnswer {
-	return { state, error, groups };
+function reviewAnswer({
+	state,
+	error = null,
+	groups = [],
+	progress = null,
+}: Pick<MemoryReviewAnswer, "state"> &
+	Partial<MemoryReviewAnswer>): MemoryReviewAnswer {
+	return { state, error, groups, progress };
 }
 
 const inSearch = new Set(["unverified", "verified", "conflicting"]);

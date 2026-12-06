@@ -110,6 +110,10 @@ export const memoriesCopy = {
 	findMergesTip:
 		"Run the workcell memory checks, with no agent, to group the memories that hold one claim.",
 	checking: "Workcell checks the memories of the repo.",
+	reading: "Workcell reads the memories of the repo.",
+	checked: (checked: number, total: number): string =>
+		`Workcell checked ${checked.toLocaleString()} of ${total.toLocaleString()} memories.`,
+	checkProgress: "Memory check progress",
 	reviewFailed: "The memory check did not reach the factory.",
 	checkFailed: (error: string): string => `The memory check failed: ${error}`,
 	noReview: "Run the checks to find the memories that hold one claim.",

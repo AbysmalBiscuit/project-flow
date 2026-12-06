@@ -3,12 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "./button.tsx";
 import { MemoryList, type Picked, type SelectMode } from "./memories-cards.tsx";
-import type { MemoryRow } from "./memories-page.ts";
+import type { MemoryReviewAnswer, MemoryRow } from "./memories-page.ts";
 import { styles } from "./memories-styles.ts";
 import { memoriesCopy } from "./memories-terms.ts";
 import { useMemoryReviewStart } from "./queries-memories.ts";
 import { pageQuery } from "./queries-page.ts";
+import { stateTones } from "./state-tone.ts";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
+import { cards } from "./ui-styles.ts";
 import { clsx } from "./ui.ts";
 
 const mergeStyles = stylex.create({
@@ -24,6 +26,9 @@ const mergeStyles = stylex.create({
 		gap: space.sm,
 		color: colours.inkSoft,
 		fontSize: type.small,
+	},
+	track: {
+		width: "100%",
 	},
 	group: {
 		padding: space.sm,
@@ -59,11 +64,12 @@ export function SuggestedMerges({
 	const groups = answer?.groups ?? [];
 	onRows(groups.flat());
 	const running = answer?.state === "running" || start.isPending;
+	const progress = running ? (answer?.progress ?? null) : null;
 	const status =
 		answer === undefined
 			? null
 			: running
-				? memoriesCopy.checking
+				? runningText(progress)
 				: answer.state === "failed"
 					? memoriesCopy.checkFailed(answer.error ?? "")
 					: answer.state === "none"
@@ -86,6 +92,23 @@ export function SuggestedMerges({
 				/>
 				{status === null ? null : <span>{status}</span>}
 			</div>
+			{progress !== null && progress.total > 0 ? (
+				<div
+					{...stylex.props(cards.bar, mergeStyles.track)}
+					role="progressbar"
+					aria-valuenow={progress.checked}
+					aria-valuemin={0}
+					aria-valuemax={progress.total}
+					aria-label={memoriesCopy.checkProgress}
+				>
+					<div
+						{...stylex.props(
+							cards.segment(`${(progress.checked / progress.total) * 100}%`),
+							stateTones.inProgress,
+						)}
+					/>
+				</div>
+			) : null}
 			{start.isError ? (
 				<p className={clsx(styles.warn)}>{start.error.message}</p>
 			) : null}
@@ -116,4 +139,14 @@ export function SuggestedMerges({
 			))}
 		</div>
 	);
+}
+
+function runningText(progress: MemoryReviewAnswer["progress"]): string {
+	if (progress?.step === "reading") {
+		return memoriesCopy.reading;
+	}
+	if (progress?.step === "checking" && progress.total > 0) {
+		return memoriesCopy.checked(progress.checked, progress.total);
+	}
+	return memoriesCopy.checking;
 }
