@@ -58,6 +58,16 @@ export const memoriesCopy = {
 	mergeBody: (count: number): string =>
 		`One new memory replaces the ${count} selected memories and keeps the evidence of each.`,
 	mergeText: "Text of the merged memory",
+	mergePlaceholder: "One sentence that states the shared claim",
+	mergeChosen: "Memories to merge",
+	synthesize: "Write the text with an agent",
+	synthesizeTip:
+		"An agent reads these memories, checks each claim against the code, and writes the merged text.",
+	synthesizing: "The agent is reading the memories and the code...",
+	synthesisFailed: "The agent could not write the text.",
+	claimsFound: (count: number): string =>
+		`The agent found ${count} separate claims. Merge each claim on its own.`,
+	claimChoice: (count: number): string => `Use this text for ${count} memories`,
 	select: "Select to merge",
 	supersedes: (id: string): string => `Supersedes ${id}`,
 	basis: (basis: string): string => `Evidence: ${basis}`,

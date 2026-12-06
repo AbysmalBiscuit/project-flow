@@ -21,6 +21,7 @@ import {
 	Shrink,
 	SlidersHorizontal,
 	Trash2,
+	WandSparkles,
 	X,
 } from "lucide-react";
 import type { ComponentPropsWithoutRef } from "react";
@@ -50,6 +51,7 @@ const icons = {
 	shrink: Shrink,
 	sliders: SlidersHorizontal,
 	trash: Trash2,
+	wand: WandSparkles,
 	x: X,
 } satisfies Record<string, LucideIcon>;
 
