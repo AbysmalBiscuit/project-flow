@@ -4,13 +4,16 @@ import * as stylex from "@stylexjs/stylex";
 import {
 	Background,
 	BackgroundVariant,
+	BaseEdge,
 	type Edge,
+	type EdgeProps,
 	Handle,
 	type Node,
 	type NodeProps,
 	Position,
 	ReactFlow,
 	ReactFlowProvider,
+	useInternalNode,
 } from "@xyflow/react";
 import { type ReactNode, useMemo, useRef } from "react";
 
@@ -243,6 +246,26 @@ function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
 
 const nodeTypes = { dot: Dot };
 
+const centreOf = (node: Node<DotData> | undefined) =>
+	node === undefined
+		? null
+		: {
+				x: node.position.x + node.data.diameter / 2,
+				y: node.position.y + node.data.diameter / 2,
+			};
+
+/** A straight line between the dot centres; it does not read the handle bounds, so the label under a dot cannot shift it. */
+function CentreLine({ source, target, style }: EdgeProps) {
+	const from = centreOf(useInternalNode<Node<DotData>>(source));
+	const to = centreOf(useInternalNode<Node<DotData>>(target));
+	if (from === null || to === null) return null;
+	return (
+		<BaseEdge path={`M ${from.x} ${from.y} L ${to.x} ${to.y}`} style={style} />
+	);
+}
+
+const edgeTypes = { centre: CentreLine };
+
 const diameterOf = (node: GraphNode) =>
 	(node.kind === "topic" ? 18 : 14) + node.size * 30;
 
@@ -342,7 +365,7 @@ export function ExpertiseGraph({
 					id: link.id,
 					source: link.source,
 					target: link.target,
-					type: "straight",
+					type: "centre",
 					style: {
 						strokeWidth: 1 + link.weight * 5,
 						opacity: lit ? 0.35 + link.weight * 0.5 : 0.06,
@@ -365,6 +388,7 @@ export function ExpertiseGraph({
 						nodes={flowNodes}
 						edges={flowEdges}
 						nodeTypes={nodeTypes}
+						edgeTypes={edgeTypes}
 						nodesDraggable={false}
 						nodesConnectable={false}
 						elementsSelectable
