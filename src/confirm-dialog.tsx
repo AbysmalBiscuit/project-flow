@@ -23,6 +23,9 @@ const styles = stylex.create({
 			backgroundColor: colours.shadow,
 		},
 	},
+	wide: {
+		width: measure.dialogWide,
+	},
 	title: {
 		margin: `0 0 ${space.sm}`,
 		fontSize: type.heading,
@@ -44,6 +47,9 @@ const styles = stylex.create({
 		gap: space.sm,
 		justifyContent: "flex-end",
 	},
+	extraAction: {
+		marginRight: "auto",
+	},
 });
 
 /**
@@ -52,7 +58,8 @@ const styles = stylex.create({
  * a form, and its confirm button submits it. `children` sit between the body
  * and the buttons, such as a text field that `confirmDisabled` waits for. The
  * first field of `children` holds the focus when the dialog opens, else the
- * confirm button does, so Enter confirms.
+ * confirm button does, so Enter confirms. `extraAction` sits at the left end
+ * of the button row. `wide` gives room to long text fields.
  */
 export function ConfirmDialog({
 	id,
@@ -62,6 +69,8 @@ export function ConfirmDialog({
 	confirmLabel,
 	dismissLabel = settingsCopy.cancel,
 	confirmDisabled = false,
+	wide = false,
+	extraAction,
 	children,
 	onConfirm,
 	onCancel,
@@ -73,6 +82,8 @@ export function ConfirmDialog({
 	confirmLabel: string;
 	dismissLabel?: string;
 	confirmDisabled?: boolean;
+	wide?: boolean;
+	extraAction?: ReactNode;
 	children?: ReactNode;
 	onConfirm: () => void;
 	onCancel: () => void;
@@ -99,7 +110,7 @@ export function ConfirmDialog({
 			ref={dialog}
 			id={id}
 			aria-labelledby={`${id}-title`}
-			className={clsx(styles.dialog)}
+			className={clsx(styles.dialog, wide && styles.wide)}
 			onCancel={(event) => {
 				event.preventDefault();
 				onCancel();
@@ -119,6 +130,9 @@ export function ConfirmDialog({
 					<div className={clsx(styles.fields)}>{children}</div>
 				)}
 				<div className={clsx(styles.actions)}>
+					{extraAction === undefined ? null : (
+						<div className={clsx(styles.extraAction)}>{extraAction}</div>
+					)}
 					<Button id={`${id}-cancel`} label={dismissLabel} onClick={onCancel} />
 					<Button
 						id={`${id}-confirm`}
