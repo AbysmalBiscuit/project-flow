@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
+import { control } from "./control-styles.ts";
 import type { MemoryRow } from "./memories-page.ts";
 import { styles } from "./memories-styles.ts";
 import { memoriesCopy } from "./memories-terms.ts";
 import { useMemorySynthesis } from "./queries-memories.ts";
-import { TextInput } from "./text-input.tsx";
 import { space } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
 
@@ -19,15 +19,20 @@ const dialogStyles = stylex.create({
 	},
 	inputRow: {
 		display: "flex",
-		alignItems: "center",
+		alignItems: "flex-start",
 		gap: space.xs,
 	},
 	field: {
 		flexGrow: 1,
 		minWidth: 0,
 	},
-	fill: {
+	text: {
 		width: "100%",
+		height: "auto",
+		padding: `${space.sm} ${space.md}`,
+		lineHeight: 1.4,
+		resize: "vertical",
+		fieldSizing: "content",
 	},
 });
 
@@ -103,12 +108,13 @@ export function MergeDialog({
 				<label htmlFor={`${id}-text`}>{memoriesCopy.mergeText}</label>
 				<div className={clsx(dialogStyles.inputRow)}>
 					<div className={clsx(dialogStyles.field)}>
-						<TextInput
+						<textarea
 							id={`${id}-text`}
+							rows={4}
 							placeholder={memoriesCopy.mergePlaceholder}
-							width={dialogStyles.fill}
 							value={text}
 							onChange={(event) => setText(event.target.value)}
+							className={clsx(control.box, control.focus, dialogStyles.text)}
 						/>
 					</div>
 					<Button
