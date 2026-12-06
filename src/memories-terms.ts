@@ -104,4 +104,21 @@ export const memoriesCopy = {
 	bulkFailed: (failed: number, total: number): string =>
 		`${failed} of ${total} memories did not reach the factory.`,
 	addMore: "Add more with Ctrl click or Shift click.",
+	suggestedMerges: "Suggested merges",
+	suggestedMergesTip:
+		"Show the groups of memories that the workcell checks find to hold one claim.",
+	allMemories: "All memories",
+	findMerges: "Find suggested merges",
+	findAgain: "Check again",
+	findMergesTip:
+		"Run the workcell memory checks, with no agent, to group the memories that hold one claim.",
+	checking: "Workcell checks the memories of the repo.",
+	reviewFailed: "The memory check did not reach the factory.",
+	checkFailed: (error: string): string => `The memory check failed: ${error}`,
+	noReview: "Run the checks to find the memories that hold one claim.",
+	noMerges: "The checks find no memories in search that hold one claim.",
+	group: (count: number): string => `${count} memories hold one claim`,
+	selectGroup: "Select group",
+	selectGroupTip:
+		"Add each memory of this group to the selection, to merge them or act on them together.",
 } as const;

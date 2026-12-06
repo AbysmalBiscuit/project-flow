@@ -33,6 +33,7 @@ import type {
 	MemoryHistoryAnswer,
 	MemoryList,
 	MemoryListQuery,
+	MemoryReviewAnswer,
 } from "./memories-page.ts";
 import { fetchJson } from "./queries-client.ts";
 import {
@@ -180,6 +181,15 @@ export const pageQuery = {
 				return fetchJson<MemoryList>(`${memoriesPath(repo)}?${params}`);
 			},
 			placeholderData: keepPreviousData,
+		}),
+	/** The newest checks-only review of `repo`, read again every 2 s while it runs. */
+	memoryReview: (repo: string) =>
+		queryOptions({
+			queryKey: ["memories", "review", repo],
+			queryFn: () =>
+				fetchJson<MemoryReviewAnswer>(`${memoriesPath(repo)}/reviews/latest`),
+			refetchInterval: (query) =>
+				query.state.data?.state === "running" ? 2_000 : false,
 		}),
 	expertise: queryOptions({
 		queryKey: ["expertise"],

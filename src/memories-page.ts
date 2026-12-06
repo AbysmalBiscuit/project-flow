@@ -74,6 +74,25 @@ export function listingParams(
 	return params;
 }
 
+/** `POST /repos/{owner}/{name}/memories/reviews`: the id of the review job that the factory starts. */
+export const memoryReviewStarted = z.object({ id: z.string() });
+
+/** `GET /repos/{owner}/{name}/memories/reviews/{id}`: a review job, with the findings of its checks. */
+export const memoryReviewJob = z.object({
+	id: z.string(),
+	state: z.enum(["running", "done", "failed"]),
+	error: z.string().nullable().default(null),
+	findings: z
+		.array(
+			z.object({
+				kind: z.string(),
+				memories: z.array(z.string()),
+				detail: z.string(),
+			}),
+		)
+		.default([]),
+});
+
 /** `GET /repos/{owner}/{name}/memories/{id}`: one memory, its state changes and its evidence, oldest first. */
 export const memoryHistory = z.object({
 	memory: storedMemory,
@@ -108,6 +127,7 @@ export type MemoryStance = z.infer<typeof memoryStance>;
 export type MemoryListing = z.infer<typeof memoryListing>;
 export type MemoryListQuery = z.infer<typeof memoryListQuery>;
 export type MemoryHistory = z.infer<typeof memoryHistory>;
+export type MemoryReviewJob = z.infer<typeof memoryReviewJob>;
 export type MemoryCorrection = z.infer<typeof memoryCorrection>;
 export type SupersedeBody = z.infer<typeof supersedeBody>;
 export type MergeBody = z.infer<typeof mergeBody>;
@@ -175,6 +195,13 @@ export type MemoryList = {
 	counts: Record<string, number>;
 	notServed: boolean;
 	unreachable: boolean;
+};
+
+/** `GET /api/memories/:owner/:name/reviews/latest`: the state of the newest review of the repo, and each group of memories in search that its checks find to hold one claim. */
+export type MemoryReviewAnswer = {
+	state: "none" | MemoryReviewJob["state"];
+	error: string | null;
+	groups: MemoryRow[][];
 };
 
 /** `GET /api/memories`: each repo that a factory run names. */

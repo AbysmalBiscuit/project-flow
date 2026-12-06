@@ -13,6 +13,9 @@ import {
 	memoryHistory,
 	type MemoryListing,
 	memoryListing,
+	type MemoryReviewJob,
+	memoryReviewJob,
+	memoryReviewStarted,
 	type MemoryStance,
 	type MemoryWriteResult,
 	type MergeBody,
@@ -56,12 +59,13 @@ export function factoryMemoryReader(deps: {
 		}
 	};
 
-	const write = async (
+	const write = async <T>(
 		repo: string,
 		path: string,
 		json: unknown,
 		refusal: string,
-	): Promise<MemoryWriteResult> => {
+		schema: z.ZodType<T>,
+	): Promise<T | "not served" | { refused: string } | null> => {
 		const url = factoryOf(repo);
 		if (url === undefined) {
 			return null;
@@ -82,9 +86,7 @@ export function factoryMemoryReader(deps: {
 				}
 				return response.status < 500 ? { refused: refusal } : null;
 			}
-			const parsed = memoryHistory.safeParse(
-				await response.json().catch(() => null),
-			);
+			const parsed = schema.safeParse(await response.json().catch(() => null));
 			return parsed.success ? parsed.data : null;
 		} catch (error) {
 			if (error instanceof Unreachable) {
@@ -131,6 +133,7 @@ export function factoryMemoryReader(deps: {
 				`${memoryPath(repo, memoryId)}/votes`,
 				{ voter: levSender, stance },
 				"the factory refused the vote",
+				memoryHistory,
 			),
 		/** `POST /repos/{owner}/{name}/memories/{id}/{correction}` of the factory that reports the repo, as Lev. */
 		correct: (
@@ -151,14 +154,46 @@ export function factoryMemoryReader(deps: {
 							author: levSender,
 						},
 						refusal,
+						memoryHistory,
 					);
 				case "undo":
 				case "suppress":
-					return write(repo, path, { person: levSender }, refusal);
+					return write(
+						repo,
+						path,
+						{ person: levSender },
+						refusal,
+						memoryHistory,
+					);
 				case "restore":
-					return write(repo, path, {}, refusal);
+					return write(repo, path, {}, refusal, memoryHistory);
 			}
 		},
+		/** `POST /repos/{owner}/{name}/memories/reviews` of the factory that reports the repo, with the code checks only: the id of the job. */
+		startReview: async (
+			repo: string,
+		): Promise<string | "not served" | { refused: string } | null> => {
+			const started = await write(
+				repo,
+				`${repoPath(repo)}/memories/reviews`,
+				{ checks_only: true },
+				"the factory refused the review",
+				memoryReviewStarted,
+			);
+			return typeof started === "object" && started !== null && "id" in started
+				? started.id
+				: started;
+		},
+		/** `GET /repos/{owner}/{name}/memories/reviews/{id}` of the factory that reports the repo. */
+		review: (
+			repo: string,
+			reviewId: string,
+		): Promise<HistoryAnswer<MemoryReviewJob>> =>
+			answer(
+				repo,
+				`${repoPath(repo)}/memories/reviews/${encodeURIComponent(reviewId)}`,
+				memoryReviewJob,
+			),
 		/** `POST /repos/{owner}/{name}/memories/merges` of the factory that reports the repo, as Lev. */
 		merge: (repo: string, merge: MergeBody): Promise<MemoryWriteResult> =>
 			write(
@@ -166,6 +201,7 @@ export function factoryMemoryReader(deps: {
 				`${repoPath(repo)}/memories/merges`,
 				{ text: merge.text, author: levSender, memories: merge.memories },
 				"the factory refused the merge",
+				memoryHistory,
 			),
 	};
 }

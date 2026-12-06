@@ -47,6 +47,7 @@ import type {
 	MemoryCorrectionRequest,
 	MemoryHistory,
 	MemoryListing,
+	MemoryReviewJob,
 	MemoryStance,
 	MemoryWriteResult,
 	MergeBody,
@@ -274,6 +275,15 @@ export type FactoryReader = {
 		repo: string,
 		params: URLSearchParams,
 	) => Promise<HistoryAnswer<MemoryListing>>;
+	/** `POST /repos/{owner}/{name}/memories/reviews` with the code checks only, on the factory whose row gives the newest run of the repo its status: the id of the job. */
+	startReview: (
+		repo: string,
+	) => Promise<string | "not served" | { refused: string } | null>;
+	/** `GET /repos/{owner}/{name}/memories/reviews/{id}` of the factory whose row gives the newest run of the repo its status. */
+	review: (
+		repo: string,
+		reviewId: string,
+	) => Promise<HistoryAnswer<MemoryReviewJob>>;
 	/** `GET /repos/{owner}/{name}/memories/{id}` of the factory whose row gives the newest run of the repo its status. */
 	memory: (
 		repo: string,
