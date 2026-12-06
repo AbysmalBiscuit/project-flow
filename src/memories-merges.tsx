@@ -39,7 +39,7 @@ const mergeStyles = stylex.create({
 	},
 });
 
-/** The groups of memories in search that the newest checks-only review of `repo` finds to hold one claim. */
+/** The groups of memories in search that the newest duplicates-only review of `repo` finds to hold one claim. */
 export function SuggestedMerges({
 	repo,
 	picked,

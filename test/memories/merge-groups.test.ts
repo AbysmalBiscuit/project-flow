@@ -68,7 +68,7 @@ test("a repo with no review has no suggested merge", async () => {
 	}
 });
 
-test("a checks-only review gives each duplicate group of memories as a suggested merge", async () => {
+test("a duplicates-only review gives each duplicate group of memories as a suggested merge", async () => {
 	const requests: FactoryRequest[] = [];
 	const app = await appWith(
 		{
@@ -100,7 +100,10 @@ test("a checks-only review gives each duplicate group of memories as a suggested
 				request.method === "POST" &&
 				new URL(request.url).pathname === reviewsPath,
 		);
-		expect(JSON.parse(start?.body ?? "null")).toEqual({ checks_only: true });
+		expect(JSON.parse(start?.body ?? "null")).toEqual({
+			checks_only: true,
+			duplicates_only: true,
+		});
 		const rows = requests.findLast(
 			(request) => new URL(request.url).pathname === listingPath,
 		);

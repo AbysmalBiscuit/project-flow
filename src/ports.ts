@@ -275,7 +275,7 @@ export type FactoryReader = {
 		repo: string,
 		params: URLSearchParams,
 	) => Promise<HistoryAnswer<MemoryListing>>;
-	/** `POST /repos/{owner}/{name}/memories/reviews` with the code checks only, on the factory whose row gives the newest run of the repo its status: the id of the job. */
+	/** `POST /repos/{owner}/{name}/memories/reviews` with the duplicate check only, on the factory whose row gives the newest run of the repo its status: the id of the job. */
 	startReview: (
 		repo: string,
 	) => Promise<string | "not served" | { refused: string } | null>;

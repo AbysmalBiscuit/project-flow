@@ -92,7 +92,11 @@ export const memoryReviewJob = z.object({
 		)
 		.default([]),
 	progress: z
-		.object({ step: z.string(), checked: z.number(), total: z.number() })
+		.object({
+			step: z.enum(["reading", "checking", "judging"]),
+			checked: z.number(),
+			total: z.number(),
+		})
 		.nullable()
 		.default(null),
 });

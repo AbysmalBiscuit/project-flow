@@ -169,14 +169,14 @@ export function factoryMemoryReader(deps: {
 					return write(repo, path, {}, refusal, memoryHistory);
 			}
 		},
-		/** `POST /repos/{owner}/{name}/memories/reviews` of the factory that reports the repo, with the code checks only: the id of the job. */
+		/** `POST /repos/{owner}/{name}/memories/reviews` of the factory that reports the repo, with the duplicate check only: the id of the job. */
 		startReview: async (
 			repo: string,
 		): Promise<string | "not served" | { refused: string } | null> => {
 			const started = await write(
 				repo,
 				`${repoPath(repo)}/memories/reviews`,
-				{ checks_only: true },
+				{ checks_only: true, duplicates_only: true },
 				"the factory refused the review",
 				memoryReviewStarted,
 			);

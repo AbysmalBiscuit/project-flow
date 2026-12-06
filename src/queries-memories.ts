@@ -114,7 +114,7 @@ export function useMemoryBulk(repo: string) {
 	});
 }
 
-/** Starts a checks-only review of `repo`, and reads its newest review again. */
+/** Starts a duplicates-only review of `repo`, and reads its newest review again. */
 export function useMemoryReviewStart(repo: string) {
 	const queries = useQueryClient();
 	return useMutation({
