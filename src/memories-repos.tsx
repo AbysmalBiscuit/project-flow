@@ -12,6 +12,7 @@ import {
 	type SelectMode,
 	Source,
 } from "./memories-cards.tsx";
+import { SuggestedMerges } from "./memories-merges.tsx";
 import {
 	memoriesPageSize,
 	type MemoryRepo,
@@ -254,6 +255,7 @@ export function RepoMemories({
 }) {
 	const [query, setQuery] = useState("");
 	const [kind, setKind] = useState("all");
+	const [showMerges, setShowMerges] = useState(false);
 	const [paging, setPaging] = useState({ page: 0, key: "" });
 	const anchor = useRef<string | null>(null);
 	// A selection keeps its memories when the list moves to another page.
@@ -321,46 +323,76 @@ export function RepoMemories({
 				<p className={clsx(styles.empty)}>{notice}</p>
 			) : (
 				<>
-					<div className={clsx(repoStyles.tabs)} role="tablist">
-						{memoryTabs.map((item) => {
-							const count = countOf(item);
-							return (
-								<button
-									key={item}
-									type="button"
-									role="tab"
-									aria-selected={item === tab}
-									className={clsx(
-										repoStyles.tab,
-										item === tab && repoStyles.tabOn,
-									)}
-									onClick={() => onTab(item)}
-								>
-									{`${memoriesCopy.tabs[item]} ${count}`}
-								</button>
-							);
-						})}
-					</div>
+					{showMerges ? null : (
+						<div className={clsx(repoStyles.tabs)} role="tablist">
+							{memoryTabs.map((item) => {
+								const count = countOf(item);
+								return (
+									<button
+										key={item}
+										type="button"
+										role="tab"
+										aria-selected={item === tab}
+										className={clsx(
+											repoStyles.tab,
+											item === tab && repoStyles.tabOn,
+										)}
+										onClick={() => onTab(item)}
+									>
+										{`${memoriesCopy.tabs[item]} ${count}`}
+									</button>
+								);
+							})}
+						</div>
+					)}
 					<div className={clsx(repoStyles.toolbar)}>
-						<TextInput
-							type="search"
-							icon="search"
-							aria-label={memoriesCopy.search}
-							placeholder={memoriesCopy.search}
-							value={query}
-							width={repoStyles.search}
-							onChange={(event) => setQuery(event.target.value)}
-						/>
-						<Dropdown
-							id="memories-kind"
-							label={memoriesCopy.allKinds}
-							value={kind}
-							choices={kindChoices}
-							onChange={setKind}
-							steadyWidth
+						{showMerges ? null : (
+							<>
+								<TextInput
+									type="search"
+									icon="search"
+									aria-label={memoriesCopy.search}
+									placeholder={memoriesCopy.search}
+									value={query}
+									width={repoStyles.search}
+									onChange={(event) => setQuery(event.target.value)}
+								/>
+								<Dropdown
+									id="memories-kind"
+									label={memoriesCopy.allKinds}
+									value={kind}
+									choices={kindChoices}
+									onChange={setKind}
+									steadyWidth
+								/>
+							</>
+						)}
+						<Button
+							label={
+								showMerges
+									? memoriesCopy.allMemories
+									: memoriesCopy.suggestedMerges
+							}
+							tooltip={memoriesCopy.suggestedMergesTip}
+							tone="quiet"
+							onClick={() => setShowMerges(!showMerges)}
 						/>
 					</div>
-					{list.data === undefined ? null : rows.length === 0 ? (
+					{showMerges ? (
+						<SuggestedMerges
+							repo={repo.repo}
+							picked={picked}
+							selected={selected}
+							onPick={pick}
+							onSelect={select}
+							onSelectGroup={(ids) => onSelect(ids, "add")}
+							onRows={(shown) => {
+								for (const row of shown) {
+									seen.current.set(row.id, row);
+								}
+							}}
+						/>
+					) : list.data === undefined ? null : rows.length === 0 ? (
 						<p className={clsx(styles.empty)}>{memoriesCopy.noMatch}</p>
 					) : (
 						<>

@@ -114,6 +114,28 @@ export function useMemoryBulk(repo: string) {
 	});
 }
 
+/** Starts a checks-only review of `repo`, and reads its newest review again. */
+export function useMemoryReviewStart(repo: string) {
+	const queries = useQueryClient();
+	return useMutation({
+		mutationFn: async () => {
+			const response = await fetch(`${memoriesPath(repo)}/reviews`, {
+				method: "POST",
+			});
+			if (!response.ok) {
+				const reply = (await response.json().catch(() => null)) as {
+					error?: string;
+				} | null;
+				throw new Error(reply?.error ?? memoriesCopy.reviewFailed);
+			}
+		},
+		onSuccess: () =>
+			queries.invalidateQueries({
+				queryKey: pageQuery.memoryReview(repo).queryKey,
+			}),
+	});
+}
+
 export function useMemoryMerge(repo: string) {
 	const storeAnswer = useStoreMemoryAnswer(repo);
 	return useMutation({

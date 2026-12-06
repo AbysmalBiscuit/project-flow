@@ -10,6 +10,9 @@ import {
 	type MemoryListing,
 	memoryListQuery,
 	type MemoryRepo,
+	type MemoryReviewAnswer,
+	type MemoryReviewJob,
+	type MemoryRow,
 	memoryRow,
 	memoryStanceBody,
 	type MemoryWriteResult,
@@ -29,11 +32,14 @@ export type MemoriesRouteOptions = {
 		| "vote"
 		| "correct"
 		| "merge"
+		| "startReview"
+		| "review"
 	>;
 };
 
 /** The routes of the Memories tab: the memories of each repo, and the history, votes and corrections of one memory. */
 export function memoriesRoutes(options: MemoriesRouteOptions) {
+	const latestReview = new Map<string, string>();
 	return routeTable({
 		"/api/memories": {
 			GET: async () => {
@@ -80,6 +86,60 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 						factory,
 						await options.factories.memories(repo, listingParams(parsed.data)),
 					) satisfies MemoryList,
+				);
+			},
+		},
+		"/api/memories/:owner/:name/reviews": {
+			POST: async (request) => {
+				const { owner, name } = request.params;
+				const repo = `${owner}/${name}`;
+				const started = await options.factories.startReview(repo);
+				if (started === null) {
+					return Response.json(
+						{ error: "the factory did not answer" },
+						{ status: 502 },
+					);
+				}
+				if (started === "not served") {
+					return Response.json(
+						{ error: "the factory does not serve memory reviews" },
+						{ status: 404 },
+					);
+				}
+				if (typeof started === "object") {
+					return Response.json({ error: started.refused }, { status: 422 });
+				}
+				latestReview.set(repo, started);
+				return Response.json({ id: started }, { status: 202 });
+			},
+		},
+		"/api/memories/:owner/:name/reviews/latest": {
+			GET: async (request) => {
+				const { owner, name } = request.params;
+				const repo = `${owner}/${name}`;
+				const reviewId = latestReview.get(repo);
+				if (reviewId === undefined) {
+					return Response.json(reviewAnswer("none", null, []));
+				}
+				const job = await options.factories.review(repo, reviewId);
+				if (job === null || job === "not served") {
+					return Response.json(
+						reviewAnswer(
+							"failed",
+							"the factory did not answer the review read",
+							[],
+						),
+					);
+				}
+				if (job.state !== "done") {
+					return Response.json(reviewAnswer(job.state, job.error, []));
+				}
+				const listed = await options.factories.memories(
+					repo,
+					new URLSearchParams(),
+				);
+				return Response.json(
+					reviewAnswer("done", null, duplicateGroups(job, listed)),
 				);
 			},
 		},
@@ -232,4 +292,33 @@ function historyResponse(
 		return Response.json(historyAnswer(repo, null, false), { status: 502 });
 	}
 	return Response.json(historyAnswer(repo, history, false));
+}
+
+function reviewAnswer(
+	state: MemoryReviewAnswer["state"],
+	error: string | null,
+	groups: MemoryRow[][],
+): MemoryReviewAnswer {
+	return { state, error, groups };
+}
+
+const inSearch = new Set(["unverified", "verified", "conflicting"]);
+
+/** The duplicate findings of `job`, each as the rows of its memories that are still in search. A group with fewer than two such memories has nothing left to merge. */
+function duplicateGroups(
+	job: MemoryReviewJob,
+	listed: HistoryAnswer<MemoryListing>,
+): MemoryRow[][] {
+	if (listed === null || listed === "not served") {
+		return [];
+	}
+	const rows = new Map(
+		listed.memories
+			.filter((memory) => inSearch.has(memory.state))
+			.map((memory) => [memory.id, memoryRow(memory, listed.evidence)]),
+	);
+	return job.findings
+		.filter((finding) => finding.kind === "duplicate")
+		.map((finding) => finding.memories.flatMap((id) => rows.get(id) ?? []))
+		.filter((group) => group.length >= 2);
 }
