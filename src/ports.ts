@@ -46,7 +46,7 @@ import type { TranscriptRead } from "./factory-run-transcript.ts";
 import type {
 	MemoryCorrectionRequest,
 	MemoryHistory,
-	MemoryReview,
+	MemoryListing,
 	MemoryStance,
 	MemoryWriteResult,
 	MergeBody,
@@ -269,8 +269,11 @@ export type FactoryReader = {
 	retro: (runId: string) => Promise<HistoryAnswer<RetroRecord>>;
 	/** The name of the factory that the memory reads of the repo go to. Null when no run of the repo has a status row. */
 	memoryFactory: (repo: string) => string | null;
-	/** `GET /repos/{owner}/{name}/memories` of the factory whose row gives the newest run of the repo its status. */
-	memories: (repo: string) => Promise<HistoryAnswer<MemoryReview>>;
+	/** `GET /repos/{owner}/{name}/memories/all` of the factory whose row gives the newest run of the repo its status, with the filters and the page of `params`. */
+	memories: (
+		repo: string,
+		params: URLSearchParams,
+	) => Promise<HistoryAnswer<MemoryListing>>;
 	/** `GET /repos/{owner}/{name}/memories/{id}` of the factory whose row gives the newest run of the repo its status. */
 	memory: (
 		repo: string,

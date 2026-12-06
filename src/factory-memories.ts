@@ -11,8 +11,8 @@ import {
 	type MemoryCorrectionRequest,
 	type MemoryHistory,
 	memoryHistory,
-	type MemoryReview,
-	memoryReview,
+	type MemoryListing,
+	memoryListing,
 	type MemoryStance,
 	type MemoryWriteResult,
 	type MergeBody,
@@ -108,9 +108,12 @@ export function factoryMemoryReader(deps: {
 			const url = factoryOf(repo);
 			return deps.listed().find((factory) => factory.url === url)?.name ?? null;
 		},
-		/** `GET /repos/{owner}/{name}/memories` of the factory that reports the repo. */
-		memories: (repo: string): Promise<HistoryAnswer<MemoryReview>> =>
-			answer(repo, `${repoPath(repo)}/memories`, memoryReview),
+		/** `GET /repos/{owner}/{name}/memories/all` of the factory that reports the repo, with the filters and the page of `params`. */
+		memories: (
+			repo: string,
+			params: URLSearchParams,
+		): Promise<HistoryAnswer<MemoryListing>> =>
+			answer(repo, `${repoPath(repo)}/memories/all?${params}`, memoryListing),
 		/** `GET /repos/{owner}/{name}/memories/{id}` of the factory that reports the repo. */
 		memory: (
 			repo: string,

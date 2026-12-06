@@ -98,7 +98,9 @@ function MergeRow({ merge }: { merge: MergeProposal }) {
 	const decision = useMergeDecision(merge.id);
 	return (
 		<li className={clsx(styles.item)}>
-			<span>{expertiseCopy.merge(merge.merged, merge.kept)}</span>
+			<span className={clsx(styles.topic)}>{merge.merged}</span>
+			<span className={clsx(styles.soft)}>{expertiseCopy.into}</span>
+			<span className={clsx(styles.topic)}>{merge.kept}</span>
 			<span className={clsx(styles.soft)}>
 				{expertiseCopy.mergeCounts(
 					merge.similarity,

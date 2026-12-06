@@ -1,6 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 
-import { colours, font, measure, media, space, type } from "./tokens.stylex.ts";
+import {
+	colours,
+	font,
+	measure,
+	media,
+	radius,
+	space,
+	type,
+} from "./tokens.stylex.ts";
 
 export const styles = stylex.create({
 	split: {
@@ -106,6 +114,13 @@ export const styles = stylex.create({
 	soft: {
 		color: colours.inkSoft,
 		fontSize: type.small,
+	},
+	topic: {
+		padding: `${space.twoXs} ${space.sm}`,
+		borderRadius: radius.pill,
+		backgroundColor: colours.surfaceMuted,
+		color: colours.ink,
+		fontWeight: type.weight,
 	},
 	right: {
 		marginLeft: "auto",

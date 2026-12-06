@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { readSettings, type SettingsRead } from "./client-settings.ts";
 import type {
@@ -28,7 +28,12 @@ import type { SandboxRead } from "./factory-run-sandbox.ts";
 import type { RunSettingsRead } from "./factory-run-settings.ts";
 import type { SourceRead } from "./factory-run-source.ts";
 import { liveRunStatusKinds } from "./kinds.ts";
-import type { MemoriesPage, MemoryHistoryAnswer } from "./memories-page.ts";
+import type {
+	MemoriesPage,
+	MemoryHistoryAnswer,
+	MemoryList,
+	MemoryListQuery,
+} from "./memories-page.ts";
 import { fetchJson } from "./queries-client.ts";
 import {
 	PendingRead,
@@ -45,7 +50,7 @@ import {
 	readThread,
 	type ThreadRead,
 } from "./queries-reads.ts";
-import { memoryPath, settingsPageOf } from "./queries-shapes.ts";
+import { memoriesPath, memoryPath, settingsPageOf } from "./queries-shapes.ts";
 import type { RetrosPage, RunRetro } from "./retros-page.ts";
 import type { InsightTables } from "./run-history.ts";
 import type { RunListRow } from "./run-list.ts";
@@ -160,6 +165,21 @@ export const pageQuery = {
 		queryOptions({
 			queryKey: ["memories", repo, memoryId],
 			queryFn: () => fetchJson<MemoryHistoryAnswer>(memoryPath(repo, memoryId)),
+		}),
+	/** One page of the memories of `repo` that match `query`. The previous page stays on screen while the next one loads. */
+	memoryList: (repo: string, query: MemoryListQuery) =>
+		queryOptions({
+			queryKey: ["memories", "list", repo, query],
+			queryFn: () => {
+				const params = new URLSearchParams();
+				for (const [key, value] of Object.entries(query)) {
+					if (value !== undefined) {
+						params.set(key, String(value));
+					}
+				}
+				return fetchJson<MemoryList>(`${memoriesPath(repo)}?${params}`);
+			},
+			placeholderData: keepPreviousData,
 		}),
 	expertise: queryOptions({
 		queryKey: ["expertise"],

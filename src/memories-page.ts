@@ -38,12 +38,41 @@ export const memoryStateChange = z.object({
 	created_at: z.string(),
 });
 
-/** `GET /repos/{owner}/{name}/memories`: the conflicting and the newest memories, with their evidence oldest first. */
-export const memoryReview = z.object({
-	conflicting: z.array(storedMemory),
-	recent: z.array(storedMemory),
+/** `GET /repos/{owner}/{name}/memories/all`: one page of the memories that match the query, newest first, with their evidence, the count of the matches, and the matches of the kind and the text in each state. */
+export const memoryListing = z.object({
+	memories: z.array(storedMemory),
 	evidence: z.array(memoryEvidence),
+	total: z.number(),
+	counts: z.record(z.string(), z.number()),
 });
+
+/** The memories on one page of the Memories tab. */
+export const memoriesPageSize = 20;
+
+/** The filters and the page of `GET /api/memories/:owner/:name`. The page counts from 0. */
+export const memoryListQuery = z.object({
+	state: z.string().min(1).optional(),
+	kind: z.string().min(1).optional(),
+	text: z.string().trim().min(1).optional(),
+	page: z.coerce.number().int().min(0).default(0),
+});
+
+/** The query of the factory listing that reads page `query.page` of `limit` memories. */
+export function listingParams(
+	query: MemoryListQuery,
+	limit: number = memoriesPageSize,
+): URLSearchParams {
+	const params = new URLSearchParams();
+	for (const key of ["state", "kind", "text"] as const) {
+		const value = query[key];
+		if (value !== undefined) {
+			params.set(key, value);
+		}
+	}
+	params.set("limit", String(limit));
+	params.set("offset", String(query.page * limit));
+	return params;
+}
 
 /** `GET /repos/{owner}/{name}/memories/{id}`: one memory, its state changes and its evidence, oldest first. */
 export const memoryHistory = z.object({
@@ -76,14 +105,15 @@ export const mergeBody = z.object({
 });
 
 export type MemoryStance = z.infer<typeof memoryStance>;
-export type MemoryReview = z.infer<typeof memoryReview>;
+export type MemoryListing = z.infer<typeof memoryListing>;
+export type MemoryListQuery = z.infer<typeof memoryListQuery>;
 export type MemoryHistory = z.infer<typeof memoryHistory>;
 export type MemoryCorrection = z.infer<typeof memoryCorrection>;
 export type SupersedeBody = z.infer<typeof supersedeBody>;
 export type MergeBody = z.infer<typeof mergeBody>;
 
-/** A review as the daemon sends it, before the defaults of the schema apply. */
-export type MemoryReviewReply = z.input<typeof memoryReview>;
+/** A listing as the daemon sends it, before the defaults of the schema apply. */
+export type MemoryListingReply = z.input<typeof memoryListing>;
 
 /** A history as the daemon sends it, before the defaults of the schema apply. */
 export type MemoryHistoryReply = z.input<typeof memoryHistory>;
@@ -124,11 +154,26 @@ export type MemoryRepo = {
 	repo: string;
 	/** The name of the factory that the repo's memories come from. */
 	factory: string;
-	conflicting: MemoryRow[];
-	recent: MemoryRow[];
+	/** The memories of the repo, in every state. */
+	total: number;
+	/** The memories of the repo in each state. */
+	counts: Record<string, number>;
 	/** True when the factory has no memory route, or no central store holds the repo. */
 	notServed: boolean;
 	/** True when the factory did not answer the read. */
+	unreachable: boolean;
+};
+
+/** `GET /api/memories/:owner/:name`: one page of the memories of a repo that match the query, newest first. */
+export type MemoryList = {
+	repo: string;
+	factory: string;
+	rows: MemoryRow[];
+	/** The memories that match the query, on every page. */
+	total: number;
+	/** The memories that match the kind and the text of the query, in each state. */
+	counts: Record<string, number>;
+	notServed: boolean;
 	unreachable: boolean;
 };
 

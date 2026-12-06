@@ -2,7 +2,7 @@ export const memoriesCopy = {
 	subtitle:
 		"What workcell remembers for each repo, and how people vote on it and correct it.",
 	sources: {
-		review: "GET /repos/{owner}/{name}/memories",
+		review: "GET /repos/{owner}/{name}/memories/all",
 		history: "GET /repos/{owner}/{name}/memories/{id}",
 	},
 	conflicting: "Conflicting",
@@ -84,7 +84,7 @@ export const memoriesCopy = {
 	conflictCount: (count: number): string => `${count} conflicting`,
 	memoryCount: (count: number): string =>
 		count === 1 ? "1 memory" : `${count} memories`,
-	search: "Search text, file or concept",
+	search: "Search memory text",
 	allKinds: "All kinds",
 	noMatch: "No memory matches.",
 	selected: (count: number): string => `${count} selected`,
