@@ -59,7 +59,7 @@ export const expertiseCopy = {
 		"The assertions of the batch become withdrawn, and no topic of the batch is written.",
 	merges: "Topic merges",
 	noMerges: "No merge proposal waits for a person.",
-	merge: (merged: string, kept: string): string => `${merged} into ${kept}`,
+	into: "into",
 	mergeCounts: (similarity: number, merged: number, kept: number): string =>
 		`similarity ${similarity.toFixed(2)}, ${merged} and ${kept} live assertions`,
 	confirm: "Confirm",
