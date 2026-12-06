@@ -96,6 +96,23 @@ export function factoryMemoryReader(deps: {
 		}
 	};
 
+	const startJob = async (
+		repo: string,
+		body: object,
+		refusal: string,
+	): Promise<string | "not served" | { refused: string } | null> => {
+		const started = await write(
+			repo,
+			`${repoPath(repo)}/memories/reviews`,
+			body,
+			refusal,
+			memoryReviewStarted,
+		);
+		return typeof started === "object" && started !== null && "id" in started
+			? started.id
+			: started;
+	};
+
 	const repoPath = (repo: string): string => {
 		const [owner = "", ...names] = repo.split("/");
 		return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(names.join("/"))}`;
@@ -170,20 +187,19 @@ export function factoryMemoryReader(deps: {
 			}
 		},
 		/** `POST /repos/{owner}/{name}/memories/reviews` of the factory that reports the repo, with the duplicate check only: the id of the job. */
-		startReview: async (
-			repo: string,
-		): Promise<string | "not served" | { refused: string } | null> => {
-			const started = await write(
+		startReview: (repo: string) =>
+			startJob(
 				repo,
-				`${repoPath(repo)}/memories/reviews`,
 				{ checks_only: true, duplicates_only: true },
 				"the factory refused the review",
-				memoryReviewStarted,
-			);
-			return typeof started === "object" && started !== null && "id" in started
-				? started.id
-				: started;
-		},
+			),
+		/** `POST /repos/{owner}/{name}/memories/reviews` with `merge`, on the factory that reports the repo: the id of the synthesis job. */
+		startSynthesis: (repo: string, memories: readonly string[]) =>
+			startJob(
+				repo,
+				{ checks_only: true, merge: memories },
+				"the factory refused the synthesis",
+			),
 		/** `GET /repos/{owner}/{name}/memories/reviews/{id}` of the factory that reports the repo. */
 		review: (
 			repo: string,

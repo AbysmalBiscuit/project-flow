@@ -15,9 +15,11 @@ import {
 	type MemoryRow,
 	memoryRow,
 	memoryStanceBody,
+	type MemorySynthesisAnswer,
 	type MemoryWriteResult,
 	mergeBody,
 	supersedeBody,
+	synthesisBody,
 } from "./memories-page.ts";
 import type { FactoryReader } from "./ports.ts";
 import { routeTable } from "./route-table.ts";
@@ -33,9 +35,31 @@ export type MemoriesRouteOptions = {
 		| "correct"
 		| "merge"
 		| "startReview"
+		| "startSynthesis"
 		| "review"
 	>;
 };
+
+function startedResponse(
+	started: string | "not served" | { refused: string } | null,
+): Response {
+	if (started === null) {
+		return Response.json(
+			{ error: "the factory did not answer" },
+			{ status: 502 },
+		);
+	}
+	if (started === "not served") {
+		return Response.json(
+			{ error: "the factory does not serve memory reviews" },
+			{ status: 404 },
+		);
+	}
+	if (typeof started === "object") {
+		return Response.json({ error: started.refused }, { status: 422 });
+	}
+	return Response.json({ id: started }, { status: 202 });
+}
 
 /** The routes of the Memories tab: the memories of each repo, and the history, votes and corrections of one memory. */
 export function memoriesRoutes(options: MemoriesRouteOptions) {
@@ -94,23 +118,10 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 				const { owner, name } = request.params;
 				const repo = `${owner}/${name}`;
 				const started = await options.factories.startReview(repo);
-				if (started === null) {
-					return Response.json(
-						{ error: "the factory did not answer" },
-						{ status: 502 },
-					);
+				if (typeof started === "string") {
+					latestReview.set(repo, started);
 				}
-				if (started === "not served") {
-					return Response.json(
-						{ error: "the factory does not serve memory reviews" },
-						{ status: 404 },
-					);
-				}
-				if (typeof started === "object") {
-					return Response.json({ error: started.refused }, { status: 422 });
-				}
-				latestReview.set(repo, started);
-				return Response.json({ id: started }, { status: 202 });
+				return startedResponse(started);
 			},
 		},
 		"/api/memories/:owner/:name/reviews/latest": {
@@ -140,6 +151,44 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 				return Response.json(
 					reviewAnswer({ ...job, groups: duplicateGroups(job, listed) }),
 				);
+			},
+		},
+		"/api/memories/:owner/:name/syntheses": {
+			POST: async (request) => {
+				const { owner, name } = request.params;
+				const parsed = synthesisBody.safeParse(
+					await request.json().catch(() => null),
+				);
+				if (!parsed.success) {
+					return Response.json(
+						{ error: "invalid synthesis body" },
+						{ status: 400 },
+					);
+				}
+				return startedResponse(
+					await options.factories.startSynthesis(
+						`${owner}/${name}`,
+						parsed.data.memories,
+					),
+				);
+			},
+		},
+		"/api/memories/:owner/:name/syntheses/:id": {
+			GET: async (request) => {
+				const { owner, name, id } = request.params;
+				const job = await options.factories.review(`${owner}/${name}`, id);
+				if (job === null || job === "not served") {
+					return Response.json({
+						state: "failed",
+						error: "the factory did not answer the synthesis read",
+						claims: [],
+					} satisfies MemorySynthesisAnswer);
+				}
+				return Response.json({
+					state: job.state,
+					error: job.error,
+					claims: job.claims ?? [],
+				} satisfies MemorySynthesisAnswer);
 			},
 		},
 		"/api/memories/:owner/:name/:id": {

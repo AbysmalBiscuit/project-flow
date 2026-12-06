@@ -1,15 +1,8 @@
 import { expect, test } from "bun:test";
 
 import type { MemoryReviewAnswer } from "../../src/memories-page.ts";
-import {
-	type Answers,
-	factoryFetch,
-	type FactoryRequest,
-	hub,
-	hubUrl,
-	serve,
-} from "../support/factory.ts";
-import { listing, listingPath, pageWhere, readJson } from "./_support.ts";
+import type { FactoryRequest } from "../support/factory.ts";
+import { appWith, listingPath, readJson } from "./_support.ts";
 
 const reviewsPath = "/repos/acme/widget/memories/reviews";
 
@@ -29,20 +22,6 @@ const doneJob = {
 	counts: null,
 	plan: null,
 };
-
-async function appWith(answers: Answers, requests: FactoryRequest[]) {
-	const app = await serve(
-		[],
-		{ factories: [{ name: "work hub", url: hubUrl }] },
-		factoryFetch(
-			{ [hubUrl]: { ...hub, [listingPath]: listing, ...answers } },
-			requests,
-		),
-		{ env: { GITHUB_TOKEN: "recorded-token" } },
-	);
-	await pageWhere(app.base, (found) => found.repos.length > 0);
-	return app;
-}
 
 function startReview(base: string): Promise<Response> {
 	return fetch(new URL("/api/memories/acme/widget/reviews", base), {

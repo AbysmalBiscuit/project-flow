@@ -12,6 +12,7 @@ import {
 	type SelectMode,
 	Source,
 } from "./memories-cards.tsx";
+import { MergeDialog } from "./memories-merge-dialog.tsx";
 import { SuggestedMerges } from "./memories-merges.tsx";
 import {
 	memoriesPageSize,
@@ -116,7 +117,6 @@ function SelectionActions({
 	const [dialog, setDialog] = useState<"merge" | "suppress" | "restore" | null>(
 		null,
 	);
-	const [text, setText] = useState("");
 	const ids = rows.map((row) => row.id);
 	const inSearch = rows
 		.filter((row) => row.state !== "superseded" && row.state !== "suppressed")
@@ -127,10 +127,7 @@ function SelectionActions({
 	const busy = merge.isPending || bulk.isPending;
 	const apply = (targets: readonly string[], action: MemoryBulkAction) =>
 		bulk.mutate({ ids: targets, action });
-	const closeDialog = () => {
-		setDialog(null);
-		setText("");
-	};
+	const closeDialog = () => setDialog(null);
 	const dialogId = `memory-selection-dialog-${repo.replaceAll("/", "-")}`;
 	return (
 		<>
@@ -176,34 +173,26 @@ function SelectionActions({
 			{bulk.isError ? (
 				<p className={clsx(styles.warn)}>{bulk.error.message}</p>
 			) : null}
-			<ConfirmDialog
-				id={`${dialogId}-merge`}
-				open={dialog === "merge"}
-				title={memoriesCopy.mergeTitle}
-				body={memoriesCopy.mergeBody(ids.length)}
-				confirmLabel={memoriesCopy.merge(ids.length)}
-				confirmDisabled={text.trim() === ""}
-				onCancel={closeDialog}
-				onConfirm={() => {
-					merge.mutate(
-						{ memories: ids, text },
-						{
-							onSuccess: (answer) => {
-								if (answer.memory !== null) {
-									onMerged(answer.memory.id);
-								}
+			{dialog === "merge" ? (
+				<MergeDialog
+					id={`${dialogId}-merge`}
+					repo={repo}
+					rows={rows}
+					onClose={closeDialog}
+					onMerge={(memories, text) =>
+						merge.mutate(
+							{ memories: [...memories], text },
+							{
+								onSuccess: (answer) => {
+									if (answer.memory !== null) {
+										onMerged(answer.memory.id);
+									}
+								},
 							},
-						},
-					);
-					closeDialog();
-				}}
-			>
-				<TextInput
-					aria-label={memoriesCopy.mergeText}
-					value={text}
-					onChange={(event) => setText(event.target.value)}
+						)
+					}
 				/>
-			</ConfirmDialog>
+			) : null}
 			<ConfirmDialog
 				id={`${dialogId}-suppress`}
 				open={dialog === "suppress"}

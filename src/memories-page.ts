@@ -77,6 +77,12 @@ export function listingParams(
 /** `POST /repos/{owner}/{name}/memories/reviews`: the id of the review job that the factory starts. */
 export const memoryReviewStarted = z.object({ id: z.string() });
 
+/** One claim that a synthesis finds: the text of one merged memory and the memories it replaces. */
+export const mergeClaim = z.object({
+	text: z.string(),
+	memories: z.array(z.string()),
+});
+
 /** `GET /repos/{owner}/{name}/memories/reviews/{id}`: a review job, with the findings of its checks. */
 export const memoryReviewJob = z.object({
 	id: z.string(),
@@ -99,6 +105,7 @@ export const memoryReviewJob = z.object({
 		})
 		.nullable()
 		.default(null),
+	claims: z.array(mergeClaim).nullable().default(null),
 });
 
 /** `GET /repos/{owner}/{name}/memories/{id}`: one memory, its state changes and its evidence, oldest first. */
@@ -131,6 +138,11 @@ export const mergeBody = z.object({
 	text: z.string().trim().min(1),
 });
 
+/** The body of `POST /api/memories/:owner/:name/syntheses`: the memories that an agent combines. */
+export const synthesisBody = z.object({
+	memories: z.array(z.string().min(1)).min(2),
+});
+
 export type MemoryStance = z.infer<typeof memoryStance>;
 export type MemoryListing = z.infer<typeof memoryListing>;
 export type MemoryListQuery = z.infer<typeof memoryListQuery>;
@@ -139,6 +151,8 @@ export type MemoryReviewJob = z.infer<typeof memoryReviewJob>;
 export type MemoryCorrection = z.infer<typeof memoryCorrection>;
 export type SupersedeBody = z.infer<typeof supersedeBody>;
 export type MergeBody = z.infer<typeof mergeBody>;
+export type MergeClaim = z.infer<typeof mergeClaim>;
+export type SynthesisBody = z.infer<typeof synthesisBody>;
 
 /** A listing as the daemon sends it, before the defaults of the schema apply. */
 export type MemoryListingReply = z.input<typeof memoryListing>;
@@ -211,6 +225,13 @@ export type MemoryReviewAnswer = {
 	error: string | null;
 	groups: MemoryRow[][];
 	progress: MemoryReviewJob["progress"];
+};
+
+/** `GET /api/memories/:owner/:name/syntheses/:id`: the state of a synthesis, and each claim that its agent found in the memories. */
+export type MemorySynthesisAnswer = {
+	state: MemoryReviewJob["state"];
+	error: string | null;
+	claims: MergeClaim[];
 };
 
 /** `GET /api/memories`: each repo that a factory run names. */
