@@ -17,18 +17,10 @@ const dialogStyles = stylex.create({
 		flexDirection: "column",
 		gap: space.sm,
 	},
-	inputRow: {
-		display: "flex",
-		alignItems: "flex-start",
-		gap: space.xs,
-	},
-	field: {
-		flexGrow: 1,
-		minWidth: 0,
-	},
 	text: {
 		width: "100%",
 		height: "auto",
+		minHeight: `calc(4lh + 2 * ${space.sm})`,
 		padding: `${space.sm} ${space.md}`,
 		lineHeight: 1.4,
 		resize: "vertical",
@@ -90,6 +82,16 @@ export function MergeDialog({
 			confirmDisabled={
 				text.trim() === "" || chosen.length < 2 || synthesis.running
 			}
+			wide
+			extraAction={
+				<Button
+					icon="wand"
+					name={memoriesCopy.synthesize}
+					tooltip={memoriesCopy.synthesizeTip}
+					disabled={synthesis.running || chosen.length < 2}
+					onClick={() => synthesis.start(chosen)}
+				/>
+			}
 			onCancel={onClose}
 			onConfirm={() => {
 				onMerge(chosen, text);
@@ -106,25 +108,14 @@ export function MergeDialog({
 					))}
 				</ul>
 				<label htmlFor={`${id}-text`}>{memoriesCopy.mergeText}</label>
-				<div className={clsx(dialogStyles.inputRow)}>
-					<div className={clsx(dialogStyles.field)}>
-						<textarea
-							id={`${id}-text`}
-							rows={4}
-							placeholder={memoriesCopy.mergePlaceholder}
-							value={text}
-							onChange={(event) => setText(event.target.value)}
-							className={clsx(control.box, control.focus, dialogStyles.text)}
-						/>
-					</div>
-					<Button
-						icon="wand"
-						name={memoriesCopy.synthesize}
-						tooltip={memoriesCopy.synthesizeTip}
-						disabled={synthesis.running || chosen.length < 2}
-						onClick={() => synthesis.start(chosen)}
-					/>
-				</div>
+				<textarea
+					id={`${id}-text`}
+					rows={4}
+					placeholder={memoriesCopy.mergePlaceholder}
+					value={text}
+					onChange={(event) => setText(event.target.value)}
+					className={clsx(control.box, control.focus, dialogStyles.text)}
+				/>
 				{synthesis.running ? <p>{memoriesCopy.synthesizing}</p> : null}
 				{synthesis.error !== null ? (
 					<p className={clsx(styles.warn)}>{synthesis.error}</p>
