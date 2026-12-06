@@ -1,10 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useDeferredValue, useRef, useState } from "react";
 
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { Dropdown, type DropdownChoice } from "./dropdown.tsx";
-import { usePaged } from "./factories-paging.tsx";
 import {
 	Card,
 	MemoryList,
@@ -12,15 +12,21 @@ import {
 	type SelectMode,
 	Source,
 } from "./memories-cards.tsx";
-import type { MemoryRepo, MemoryRow } from "./memories-page.ts";
+import {
+	memoriesPageSize,
+	type MemoryRepo,
+	type MemoryRow,
+} from "./memories-page.ts";
 import { styles } from "./memories-styles.ts";
 import { memoriesCopy } from "./memories-terms.ts";
-import { type MemoryTab, memoryTabs } from "./memories-view.ts";
+import { memoryKinds, type MemoryTab, memoryTabs } from "./memories-view.ts";
+import { Pager } from "./pager.tsx";
 import {
 	type MemoryBulkAction,
 	useMemoryBulk,
 	useMemoryMerge,
 } from "./queries-memories.ts";
+import { pageQuery } from "./queries-page.ts";
 import { TextInput } from "./text-input.tsx";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
@@ -90,30 +96,10 @@ const repoStyles = stylex.create({
 	},
 });
 
-function uniqueRows(repo: MemoryRepo): MemoryRow[] {
-	const seen = new Set<string>();
-	return [...repo.conflicting, ...repo.recent].filter((row) => {
-		if (seen.has(row.id)) {
-			return false;
-		}
-		seen.add(row.id);
-		return true;
-	});
-}
-
-function inTab(row: MemoryRow, tab: MemoryTab): boolean {
-	return tab === "all" || row.state === tab;
-}
-
-function matchesQuery(row: MemoryRow, query: string): boolean {
-	const needle = query.trim().toLowerCase();
-	return (
-		needle === "" ||
-		[row.text, ...row.paths, ...row.concepts].some((value) =>
-			value.toLowerCase().includes(needle),
-		)
-	);
-}
+const kindChoices: DropdownChoice[] = [
+	{ id: "all", label: memoriesCopy.allKinds },
+	...memoryKinds.map((item) => ({ id: item, label: item })),
+];
 
 function SelectionActions({
 	repo,
@@ -267,29 +253,33 @@ export function RepoMemories({
 	onMerged: (id: string) => void;
 }) {
 	const [query, setQuery] = useState("");
-	const [kindChoice, setKindChoice] = useState("all");
+	const [kind, setKind] = useState("all");
+	const [paging, setPaging] = useState({ page: 0, key: "" });
 	const anchor = useRef<string | null>(null);
+	// A selection keeps its memories when the list moves to another page.
+	const seen = useRef(new Map<string, MemoryRow>());
 
-	const rows = uniqueRows(repo);
-	const kinds = [...new Set(rows.map((row) => row.kind))].sort();
-	const kind =
-		kindChoice === "all" || kinds.includes(kindChoice) ? kindChoice : "all";
-	const kindChoices: DropdownChoice[] = [
-		{ id: "all", label: memoriesCopy.allKinds },
-		...kinds.map((item) => ({ id: item, label: item })),
-	];
-	const filtered = rows.filter(
-		(row) =>
-			inTab(row, tab) &&
-			(kind === "all" || row.kind === kind) &&
-			matchesQuery(row, query),
+	const text = useDeferredValue(query.trim());
+	const key = `${repo.repo}|${tab}|${text}|${kind}`;
+	const page = paging.key === key ? paging.page : 0;
+	const list = useQuery(
+		pageQuery.memoryList(repo.repo, {
+			...(tab === "all" ? {} : { state: tab }),
+			...(kind === "all" ? {} : { kind }),
+			...(text === "" ? {} : { text }),
+			page,
+		}),
 	);
-	const paged = usePaged(
-		memoriesCopy.tabs[tab],
-		filtered,
-		20,
-		`${repo.repo}|${tab}|${query}|${kind}`,
-	);
+	const rows = list.data?.rows ?? [];
+	for (const row of rows) {
+		seen.current.set(row.id, row);
+	}
+	const counts = list.data?.counts ?? repo.counts;
+	const pages = Math.ceil((list.data?.total ?? 0) / memoriesPageSize);
+	const countOf = (item: MemoryTab): number =>
+		item === "all"
+			? Object.values(counts).reduce((sum, count) => sum + count, 0)
+			: (counts[item] ?? 0);
 
 	const pick = (next: Picked) => {
 		anchor.current = next.id;
@@ -302,7 +292,7 @@ export function RepoMemories({
 			onSelect([id], "toggle");
 			return;
 		}
-		const ids = filtered.map((row) => row.id);
+		const ids = rows.map((row) => row.id);
 		const from = anchor.current === null ? -1 : ids.indexOf(anchor.current);
 		const to = ids.indexOf(id);
 		if (from === -1 || to === -1) {
@@ -313,13 +303,14 @@ export function RepoMemories({
 		anchor.current = id;
 	};
 
-	const notice = repo.notServed
-		? memoriesCopy.notServed(repo.factory)
-		: repo.unreachable
-			? memoriesCopy.unreachable(repo.factory)
-			: rows.length === 0
-				? memoriesCopy.noMemories
-				: null;
+	const notice =
+		(list.data?.notServed ?? repo.notServed)
+			? memoriesCopy.notServed(repo.factory)
+			: (list.data?.unreachable ?? repo.unreachable)
+				? memoriesCopy.unreachable(repo.factory)
+				: repo.total === 0
+					? memoriesCopy.noMemories
+					: null;
 
 	return (
 		<Card
@@ -332,7 +323,7 @@ export function RepoMemories({
 				<>
 					<div className={clsx(repoStyles.tabs)} role="tablist">
 						{memoryTabs.map((item) => {
-							const count = rows.filter((row) => inTab(row, item)).length;
+							const count = countOf(item);
 							return (
 								<button
 									key={item}
@@ -365,24 +356,29 @@ export function RepoMemories({
 							label={memoriesCopy.allKinds}
 							value={kind}
 							choices={kindChoices}
-							onChange={setKindChoice}
+							onChange={setKind}
 							steadyWidth
 						/>
 					</div>
-					{filtered.length === 0 ? (
+					{list.data === undefined ? null : rows.length === 0 ? (
 						<p className={clsx(styles.empty)}>{memoriesCopy.noMatch}</p>
 					) : (
 						<>
 							<MemoryList
-								rows={paged.rows}
+								rows={rows}
 								repo={repo.repo}
 								picked={picked}
 								selected={selected}
 								onPick={pick}
 								onSelect={select}
-								blank={paged.blank}
+								blank={pages > 1 ? memoriesPageSize - rows.length : 0}
 							/>
-							{paged.pager}
+							<Pager
+								list={memoriesCopy.tabs[tab]}
+								page={page}
+								pages={pages}
+								onPage={(next) => setPaging({ page: next, key })}
+							/>
 						</>
 					)}
 					{selected.length === 1 ? (
@@ -406,7 +402,10 @@ export function RepoMemories({
 							/>
 							<SelectionActions
 								repo={repo.repo}
-								rows={rows.filter((row) => selected.includes(row.id))}
+								rows={selected.flatMap((id) => {
+									const row = seen.current.get(id);
+									return row === undefined ? [] : [row];
+								})}
 								onMerged={onMerged}
 							/>
 						</div>

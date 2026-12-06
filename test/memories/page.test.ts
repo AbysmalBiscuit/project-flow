@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import type {
 	MemoryHistoryAnswer,
 	MemoryHistoryReply,
+	MemoryList,
 } from "../../src/memories-page.ts";
 import {
 	type Answers,
@@ -14,9 +15,10 @@ import {
 } from "../support/factory.ts";
 import {
 	conflictingMemory,
+	listing,
+	listingPath,
 	pageWhere,
 	readJson,
-	review,
 	serveAt,
 	unverifiedMemory,
 } from "./_support.ts";
@@ -72,40 +74,92 @@ const conflictHistory: MemoryHistoryReply = {
 	],
 };
 
-test("the recorded review gives the conflicting and the recent memories of a repo, with their votes", async () => {
-	const app = await serveAt({
-		...hub,
-		"/repos/acme/widget/memories": review,
-	});
+test("the repo list reads the count of each state of a repo from the factory listing", async () => {
+	const requests: FactoryRequest[] = [];
+	const app = await serve(
+		[],
+		{ factories: [{ name: "work hub", url: hubUrl }] },
+		factoryFetch({ [hubUrl]: { ...hub, [listingPath]: listing } }, requests),
+		{ env: { GITHUB_TOKEN: "recorded-token" } },
+	);
 	try {
-		const page = await pageWhere(app.base, (found) => found.repos.length > 0);
-		const [repo] = page.repos;
-		expect(repo?.repo).toBe("acme/widget");
-		expect(repo?.factory).toBe("work hub");
-		expect(repo?.notServed).toBe(false);
-		expect(repo?.conflicting).toMatchObject([
+		const page = await pageWhere(
+			app.base,
+			(found) => (found.repos[0]?.total ?? 0) > 0,
+		);
+		expect(page.repos).toEqual([
 			{
-				id: "mem-conflict",
-				kind: "lesson",
-				state: "conflicting",
-				text: "Routes must keep the /api prefix",
-				author: "ana",
-				paths: ["src/app.ts"],
-				concepts: ["routing"],
-				votesFor: 0,
-				votesAgainst: 0,
+				repo: "acme/widget",
+				factory: "work hub",
+				total: 3,
+				counts: {
+					conflicting: 1,
+					unverified: 1,
+					verified: 1,
+					suppressed: 0,
+					superseded: 0,
+				},
+				notServed: false,
+				unreachable: false,
 			},
 		]);
-		expect(repo?.recent.map((row) => row.id)).toEqual([
+		const reads = requests.filter(
+			(request) => new URL(request.url).pathname === listingPath,
+		);
+		expect(new URL(reads[0]?.url ?? "http://x").search).toBe(
+			"?limit=1&offset=0",
+		);
+	} finally {
+		await app.stop();
+	}
+});
+
+test("one page of the memories of a repo goes to the factory with its filters and comes back with the votes", async () => {
+	const requests: FactoryRequest[] = [];
+	const app = await serve(
+		[],
+		{ factories: [{ name: "work hub", url: hubUrl }] },
+		factoryFetch({ [hubUrl]: { ...hub, [listingPath]: listing } }, requests),
+		{ env: { GITHUB_TOKEN: "recorded-token" } },
+	);
+	try {
+		await pageWhere(app.base, (found) => found.repos.length > 0);
+		const list = await readJson<MemoryList>(
+			app.base,
+			"/api/memories/acme/widget?state=suppressed&kind=lesson&text=pin&page=2",
+		);
+		expect(list.total).toBe(3);
+		expect(list.counts).toEqual(listing.counts);
+		expect(list.notServed).toBe(false);
+		expect(list.rows.map((row) => row.id)).toEqual([
+			"mem-conflict",
 			"mem-verified",
 			"mem-unverified",
 		]);
-		expect(repo?.recent.map((row) => [row.votesFor, row.votesAgainst])).toEqual(
-			[
-				[1, 1],
-				[0, 0],
-			],
+		expect(list.rows.map((row) => [row.votesFor, row.votesAgainst])).toEqual([
+			[0, 0],
+			[1, 1],
+			[0, 0],
+		]);
+		const read = requests.findLast(
+			(request) => new URL(request.url).pathname === listingPath,
 		);
+		expect(new URL(read?.url ?? "http://x").search).toBe(
+			"?state=suppressed&kind=lesson&text=pin&limit=20&offset=40",
+		);
+	} finally {
+		await app.stop();
+	}
+});
+
+test("a memory list query that does not read gets 400", async () => {
+	const app = await serveAt({ ...hub, [listingPath]: listing });
+	try {
+		await pageWhere(app.base, (found) => found.repos.length > 0);
+		const response = await fetch(
+			new URL("/api/memories/acme/widget?page=-1", app.base),
+		);
+		expect(response.status).toBe(400);
 	} finally {
 		await app.stop();
 	}
@@ -115,7 +169,7 @@ test("a vote goes to the daemon and gives the history with the new evidence reco
 	const requests: FactoryRequest[] = [];
 	const answers: Answers = {
 		...hub,
-		"/repos/acme/widget/memories": review,
+		[listingPath]: listing,
 		"/repos/acme/widget/memories/mem-unverified/votes": (
 			_url: URL,
 			method: string,
@@ -165,7 +219,7 @@ test("a vote that the factory refuses gives the reason of the factory", async ()
 	const requests: FactoryRequest[] = [];
 	const answers: Answers = {
 		...hub,
-		"/repos/acme/widget/memories": review,
+		[listingPath]: listing,
 		"/repos/acme/widget/memories/mem-unverified/votes": (
 			_url: URL,
 			method: string,
@@ -205,7 +259,7 @@ test("a vote that the factory refuses gives the reason of the factory", async ()
 test("the history of one memory gives its state changes and its evidence, oldest first", async () => {
 	const app = await serveAt({
 		...hub,
-		"/repos/acme/widget/memories": review,
+		[listingPath]: listing,
 		"/repos/acme/widget/memories/mem-conflict": conflictHistory,
 	});
 	try {
@@ -254,8 +308,7 @@ test("a factory with no memory route gets the not served note", async () => {
 		const page = await pageWhere(app.base, (found) => found.repos.length > 0);
 		const [repo] = page.repos;
 		expect(repo?.notServed).toBe(true);
-		expect(repo?.conflicting).toEqual([]);
-		expect(repo?.recent).toEqual([]);
+		expect(repo?.total).toBe(0);
 
 		const answer = await readJson<MemoryHistoryAnswer>(
 			app.base,
@@ -263,6 +316,13 @@ test("a factory with no memory route gets the not served note", async () => {
 		);
 		expect(answer.notServed).toBe(true);
 		expect(answer.memory).toBeNull();
+
+		const list = await readJson<MemoryList>(
+			app.base,
+			"/api/memories/acme/widget",
+		);
+		expect(list.notServed).toBe(true);
+		expect(list.rows).toEqual([]);
 	} finally {
 		await app.stop();
 	}

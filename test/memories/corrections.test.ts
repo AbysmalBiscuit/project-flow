@@ -14,8 +14,9 @@ import {
 } from "../support/factory.ts";
 import {
 	conflictingMemory,
+	listing,
+	listingPath,
 	pageWhere,
-	review,
 	unverifiedMemory,
 	verifiedMemory,
 } from "./_support.ts";
@@ -55,7 +56,7 @@ function serveWith(answers: Answers, requests: FactoryRequest[]) {
 		{ factories: [{ name: "work hub", url: hubUrl }] },
 		factoryFetch(
 			{
-				[hubUrl]: { ...hub, "/repos/acme/widget/memories": review, ...answers },
+				[hubUrl]: { ...hub, [listingPath]: listing, ...answers },
 			},
 			requests,
 		),

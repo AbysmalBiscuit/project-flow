@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 
 import type {
 	MemoriesPage,
-	MemoryReviewReply,
+	MemoryListingReply,
 } from "../../src/memories-page.ts";
 import { serveHub } from "../insights/_support.ts";
 import type { Answers } from "../support/factory.ts";
@@ -52,9 +52,10 @@ export const unverifiedMemory = {
 	created_at: "2026-10-24T07:00:00Z",
 };
 
-export const review: MemoryReviewReply = {
-	conflicting: [conflictingMemory],
-	recent: [verifiedMemory, unverifiedMemory],
+export const listingPath = "/repos/acme/widget/memories/all";
+
+export const listing: MemoryListingReply = {
+	memories: [conflictingMemory, verifiedMemory, unverifiedMemory],
 	evidence: [
 		{
 			memory_id: "mem-verified",
@@ -89,6 +90,14 @@ export const review: MemoryReviewReply = {
 			created_at: "2026-10-23T09:00:00Z",
 		},
 	],
+	total: 3,
+	counts: {
+		conflicting: 1,
+		unverified: 1,
+		verified: 1,
+		suppressed: 0,
+		superseded: 0,
+	},
 };
 
 export const serveAt = (answers: Answers) =>

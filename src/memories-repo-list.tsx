@@ -130,11 +130,14 @@ const styles = stylex.create({
 
 type RepoSort = "attention" | "size" | "name";
 
-/** The number of distinct memories a repo shows, counting a memory once when it is both conflicting and recent. */
+/** The number of memories of a repo, in every state. */
 export function memoryCount(repo: MemoryRepo): number {
-	return new Set(
-		[...repo.conflicting, ...repo.recent].map((memory) => memory.id),
-	).size;
+	return repo.total;
+}
+
+/** The conflicting memories of a repo. */
+function conflictCount(repo: MemoryRepo): number {
+	return repo.counts.conflicting ?? 0;
 }
 
 /** Orders repos by the chosen sort. `attention` puts the most conflicts first, then the most memories. */
@@ -144,8 +147,7 @@ export function sortRepos(
 ): MemoryRepo[] {
 	const bySort: Record<RepoSort, (a: MemoryRepo, b: MemoryRepo) => number> = {
 		attention: (a, b) =>
-			b.conflicting.length - a.conflicting.length ||
-			memoryCount(b) - memoryCount(a),
+			conflictCount(b) - conflictCount(a) || memoryCount(b) - memoryCount(a),
 		size: (a, b) => memoryCount(b) - memoryCount(a),
 		name: (a, b) => a.repo.localeCompare(b.repo),
 	};
@@ -193,7 +195,7 @@ export function RepoList({
 		repos.filter(
 			(repo) =>
 				repo.repo.toLowerCase().includes(needle) &&
-				(!conflictsOnly || repo.conflicting.length > 0),
+				(!conflictsOnly || conflictCount(repo) > 0),
 		),
 		sort,
 	);
@@ -239,7 +241,7 @@ export function RepoList({
 				) : (
 					shown.map((repo) => {
 						const { owner, name } = splitSlug(repo.repo);
-						const conflicts = repo.conflicting.length;
+						const conflicts = conflictCount(repo);
 						return (
 							<button
 								key={repo.repo}

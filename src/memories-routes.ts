@@ -2,11 +2,14 @@ import type { FactoryRun } from "./domain.ts";
 import type { HistoryAnswer } from "./factory-run-history.ts";
 import {
 	historyAnswer,
+	listingParams,
 	type MemoriesPage,
 	memoryCorrection,
 	type MemoryHistory,
+	type MemoryList,
+	type MemoryListing,
+	memoryListQuery,
 	type MemoryRepo,
-	type MemoryReview,
 	memoryRow,
 	memoryStanceBody,
 	type MemoryWriteResult,
@@ -40,10 +43,44 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 				);
 				const repos = await Promise.all(
 					sources.map(async ({ repo, factory }) =>
-						memoryRepo(repo, factory, await options.factories.memories(repo)),
+						memoryRepo(
+							repo,
+							factory,
+							await options.factories.memories(
+								repo,
+								listingParams({ page: 0 }, 1),
+							),
+						),
 					),
 				);
 				return Response.json({ repos } satisfies MemoriesPage);
+			},
+		},
+		"/api/memories/:owner/:name": {
+			GET: async (request) => {
+				const parsed = memoryListQuery.safeParse(
+					Object.fromEntries(new URL(request.url).searchParams),
+				);
+				if (!parsed.success) {
+					return Response.json(
+						{ error: "invalid memory query" },
+						{ status: 400 },
+					);
+				}
+				const { owner, name } = request.params;
+				const repo = `${owner}/${name}`;
+				const factory =
+					repoSources(
+						options.factories.runs(),
+						options.factories.memoryFactory,
+					).find((source) => source.repo === repo)?.factory ?? "";
+				return Response.json(
+					memoryList(
+						repo,
+						factory,
+						await options.factories.memories(repo, listingParams(parsed.data)),
+					) satisfies MemoryList,
+				);
 			},
 		},
 		"/api/memories/:owner/:name/:id": {
@@ -151,35 +188,34 @@ function repoSources(
 function memoryRepo(
 	repo: string,
 	factory: string,
-	review: HistoryAnswer<MemoryReview>,
+	listing: HistoryAnswer<MemoryListing>,
 ): MemoryRepo {
-	if (review === null) {
+	const { rows: _rows, ...summary } = memoryList(repo, factory, listing);
+	return summary;
+}
+
+function memoryList(
+	repo: string,
+	factory: string,
+	listing: HistoryAnswer<MemoryListing>,
+): MemoryList {
+	if (listing === null || listing === "not served") {
 		return {
 			repo,
 			factory,
-			conflicting: [],
-			recent: [],
-			notServed: false,
-			unreachable: true,
-		};
-	}
-	if (review === "not served") {
-		return {
-			repo,
-			factory,
-			conflicting: [],
-			recent: [],
-			notServed: true,
-			unreachable: false,
+			rows: [],
+			total: 0,
+			counts: {},
+			notServed: listing === "not served",
+			unreachable: listing === null,
 		};
 	}
 	return {
 		repo,
 		factory,
-		conflicting: review.conflicting.map((memory) =>
-			memoryRow(memory, review.evidence),
-		),
-		recent: review.recent.map((memory) => memoryRow(memory, review.evidence)),
+		rows: listing.memories.map((memory) => memoryRow(memory, listing.evidence)),
+		total: listing.total,
+		counts: listing.counts,
 		notServed: false,
 		unreachable: false,
 	};
