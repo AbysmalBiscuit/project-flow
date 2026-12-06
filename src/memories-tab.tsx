@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { listDetail } from "./list-detail-styles.ts";
@@ -15,6 +15,7 @@ import {
 	memoriesViewDefaults,
 	type MemoryTab,
 } from "./memories-view.ts";
+import { RefreshButton } from "./poll-freshness.tsx";
 import { pageQueryClient } from "./queries-client.ts";
 import { pageQuery } from "./queries-page.ts";
 import { useSaveSettings } from "./queries-settings.ts";
@@ -26,12 +27,33 @@ import { clsx } from "./ui.ts";
 
 const noSelection: MemorySelection = { repo: "", ids: [] };
 
+/** Reads each memory query again, and spins while any memory read runs. */
+function MemoriesRefresh() {
+	const reading = useIsFetching({ queryKey: pageQuery.memories.queryKey });
+	return (
+		<RefreshButton
+			id="memories-refresh"
+			queryKey={pageQuery.memories.queryKey}
+			refreshing={reading > 0}
+			onRefresh={() =>
+				void pageQueryClient.invalidateQueries({
+					queryKey: pageQuery.memories.queryKey,
+				})
+			}
+		/>
+	);
+}
+
 export function Page() {
 	const settings = useQuery({ ...pageQuery.settings, select: configurationOf });
 	const memories = useQuery(pageQuery.memories);
 	if (settings.data === undefined || memories.data === undefined) {
 		return (
-			<PageFrame title={navLabel.memories} subtitle={memoriesCopy.subtitle}>
+			<PageFrame
+				title={navLabel.memories}
+				subtitle={memoriesCopy.subtitle}
+				tools={<MemoriesRefresh />}
+			>
 				<PageLoading />
 			</PageFrame>
 		);
@@ -105,7 +127,11 @@ function MemoriesBody({
 	};
 
 	return (
-		<PageFrame title={navLabel.memories} subtitle={memoriesCopy.subtitle}>
+		<PageFrame
+			title={navLabel.memories}
+			subtitle={memoriesCopy.subtitle}
+			tools={<MemoriesRefresh />}
+		>
 			<div className={clsx(styles.panes)}>
 				<RepoList repos={repos} current={current} onPick={pickRepo} />
 				{currentRepo === undefined ? (
