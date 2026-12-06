@@ -165,31 +165,28 @@ type DotData = GraphNode & {
 	diameter: number;
 };
 
-export function LegendSample({
+type LegendShape =
+	| "person"
+	| "personLarge"
+	| "topic"
+	| "topicLarge"
+	| "line"
+	| "lineThick"
+	| "dashed";
+
+const lineSamples = {
+	line: [board.legendSwatch],
+	lineThick: [board.legendSwatch, styles.legendThick],
+	dashed: [board.legendSwatch, board.legendSwatchDone],
+} as const;
+
+function DotSample({
 	shape,
 	tone,
 }: {
-	shape:
-		| "person"
-		| "personLarge"
-		| "topic"
-		| "topicLarge"
-		| "line"
-		| "lineThick"
-		| "dashed";
-	tone?: number | null;
+	shape: Exclude<LegendShape, keyof typeof lineSamples>;
+	tone: number | null;
 }) {
-	if (shape === "line") {
-		return <span {...stylex.props(board.legendSwatch)} />;
-	}
-	if (shape === "lineThick") {
-		return <span {...stylex.props(board.legendSwatch, styles.legendThick)} />;
-	}
-	if (shape === "dashed") {
-		return (
-			<span {...stylex.props(board.legendSwatch, board.legendSwatchDone)} />
-		);
-	}
 	const isTopic = shape === "topic" || shape === "topicLarge";
 	const isLarge = shape === "personLarge" || shape === "topicLarge";
 	return (
@@ -200,12 +197,23 @@ export function LegendSample({
 				isLarge && styles.legendLarge,
 				isTopic && styles.topic,
 				isTopic && styles.legendSquare,
-				!isTopic &&
-					typeof tone === "number" &&
-					toneList[tone % toneList.length],
+				!isTopic && tone !== null && toneList[tone % toneList.length],
 			)}
 		/>
 	);
+}
+
+export function LegendSample({
+	shape,
+	tone = null,
+}: {
+	shape: LegendShape;
+	tone?: number | null;
+}) {
+	if (shape === "line" || shape === "lineThick" || shape === "dashed") {
+		return <span {...stylex.props(lineSamples[shape])} />;
+	}
+	return <DotSample shape={shape} tone={tone} />;
 }
 
 function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
