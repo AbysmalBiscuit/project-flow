@@ -5,7 +5,14 @@ import type {
 	MemoryListingReply,
 } from "../../src/memories-page.ts";
 import { serveHub } from "../insights/_support.ts";
-import type { Answers } from "../support/factory.ts";
+import {
+	type Answers,
+	factoryFetch,
+	type FactoryRequest,
+	hub,
+	hubUrl,
+	serve,
+} from "../support/factory.ts";
 
 export const conflictingMemory = {
 	id: "mem-conflict",
@@ -102,6 +109,21 @@ export const listing: MemoryListingReply = {
 
 export const serveAt = (answers: Answers) =>
 	serveHub(answers, undefined, () => new Date("2026-11-16T00:00:00Z"));
+
+/** The app with the work hub as its one factory, which answers the listing and `answers`, and records each request in `requests`. Resolves once the page lists a repo. */
+export async function appWith(answers: Answers, requests: FactoryRequest[]) {
+	const app = await serve(
+		[],
+		{ factories: [{ name: "work hub", url: hubUrl }] },
+		factoryFetch(
+			{ [hubUrl]: { ...hub, [listingPath]: listing, ...answers } },
+			requests,
+		),
+		{ env: { GITHUB_TOKEN: "recorded-token" } },
+	);
+	await pageWhere(app.base, (found) => found.repos.length > 0);
+	return app;
+}
 
 export async function readJson<T>(base: string, path: string): Promise<T> {
 	const response = await fetch(new URL(path, base));

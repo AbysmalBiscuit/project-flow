@@ -279,6 +279,11 @@ export type FactoryReader = {
 	startReview: (
 		repo: string,
 	) => Promise<string | "not served" | { refused: string } | null>;
+	/** `POST /repos/{owner}/{name}/memories/reviews` with `merge`, on the factory whose row gives the newest run of the repo its status: the id of the synthesis job. */
+	startSynthesis: (
+		repo: string,
+		memories: readonly string[],
+	) => Promise<string | "not served" | { refused: string } | null>;
 	/** `GET /repos/{owner}/{name}/memories/reviews/{id}` of the factory whose row gives the newest run of the repo its status. */
 	review: (
 		repo: string,
