@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Group } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { board } from "./board-styles.ts";
 import { Button } from "./button.tsx";
 import { Dropdown } from "./dropdown.tsx";
 import {
 	defaultFilter,
-	type ExpertiseFilter,
+	type ExpertiseView,
+	expertiseViewDefaults,
+	expertiseViews,
 	filterCount,
 } from "./expertise-filter.ts";
 import { ExpertiseFilterMenu } from "./expertise-filters.tsx";
@@ -19,8 +21,11 @@ import { PeopleView, type Picks, TopicsView } from "./expertise-views.tsx";
 import { PageLoading } from "./loading.tsx";
 import { ToolbarHeader, ViewSegments } from "./page-toolbar.tsx";
 import { RefreshButton } from "./poll-freshness.tsx";
+import { pageQueryClient } from "./queries-client.ts";
 import { useExpertiseRefresh } from "./queries-expertise.ts";
 import { pageQuery } from "./queries-page.ts";
+import { useSaveSettings } from "./queries-settings.ts";
+import { configurationOf } from "./queries-shapes.ts";
 import { Segment } from "./segment.tsx";
 import { AppShell } from "./shell.tsx";
 import { filterEmptyLabel, navLabel } from "./terms.ts";
@@ -30,12 +35,13 @@ import { frame, headerControlStyle } from "./ui-styles.ts";
 import { clsx } from "./ui.ts";
 import { useUrlParam } from "./url-param.ts";
 
-const viewIds = ["people", "topics", "review"] as const;
+type ViewId = ExpertiseView["view"];
 
-type ExpertiseView = (typeof viewIds)[number];
+const isView = (value: string | null): value is ViewId =>
+	expertiseViews.some((id) => id === value);
 
-const isView = (value: string | null): value is ExpertiseView =>
-	viewIds.some((id) => id === value);
+/** Typing in the search saves the view once the typing pauses. */
+const saveDelayMs = 400;
 
 function Status({ page }: { page: ExpertisePage }) {
 	if (page.refreshing && page.factory === null) {
@@ -62,12 +68,58 @@ function Status({ page }: { page: ExpertisePage }) {
 }
 
 export function Page() {
+	const settings = useQuery({ ...pageQuery.settings, select: configurationOf });
+	if (settings.data === undefined) {
+		return (
+			<AppShell>
+				<PageLoading />
+			</AppShell>
+		);
+	}
+	return (
+		<ExpertiseBody
+			saved={settings.data?.expertiseView ?? expertiseViewDefaults}
+		/>
+	);
+}
+
+/** Keep the view in state at once, and save it to the configuration after `delayMs`. */
+function useSavedView(saved: ExpertiseView) {
+	const save = useSaveSettings({ refetchProjects: false });
+	const [kept, setKept] = useState(saved);
+	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const latest = useRef(saved);
+	const flush = () => {
+		if (timer.current === null) return;
+		clearTimeout(timer.current);
+		timer.current = null;
+		const expertiseView = latest.current;
+		void save
+			.mutateAsync((current) => ({ ...current, expertiseView }))
+			.catch(() => pageQueryClient.invalidateQueries(pageQuery.settings));
+	};
+	const flushOnLeave = useRef(flush);
+	flushOnLeave.current = flush;
+	useEffect(() => () => flushOnLeave.current(), []);
+	const change = (patch: Partial<ExpertiseView>, delayMs = 0) => {
+		const next = { ...latest.current, ...patch };
+		latest.current = next;
+		setKept(next);
+		if (timer.current !== null) clearTimeout(timer.current);
+		timer.current = setTimeout(flush, delayMs);
+	};
+	return [kept, change] as const;
+}
+
+function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 	const [param, setParam] = useUrlParam("view");
-	const view: ExpertiseView = isView(param) ? param : "people";
+	const [kept, change] = useSavedView(saved);
+	const view: ViewId = isView(param) ? param : kept.view;
+	const { filter, groupBy } = kept;
+	const setFilter = (next: typeof filter, delayMs = 0) =>
+		change({ filter: next }, delayMs);
 	const [picked, setPicked] = useState<Picks>([]);
-	const [filter, setFilter] = useState<ExpertiseFilter>(defaultFilter);
 	const [filterOpen, setFilterOpen] = useState(false);
-	const [groupBy, setGroupBy] = useState<"none" | "team">("none");
 	const expertise = useQuery(pageQuery.expertise);
 	const refresh = useExpertiseRefresh();
 	const page = expertise.data;
@@ -101,7 +153,11 @@ export function Page() {
 						<ViewSegments
 							views={views}
 							view={view}
-							onView={(id) => setParam(id === "people" ? null : id)}
+							onView={(id) => {
+								if (!isView(id)) return;
+								setParam(id);
+								change({ view: id });
+							}}
 						/>
 					}
 				>
@@ -133,7 +189,10 @@ export function Page() {
 							placeholder={expertiseCopy.searchShort}
 							value={filter.search}
 							onChange={(event) =>
-								setFilter({ ...filter, search: event.target.value })
+								setFilter(
+									{ ...filter, search: event.target.value },
+									saveDelayMs,
+								)
 							}
 						/>
 					) : null}
@@ -159,7 +218,9 @@ export function Page() {
 								id,
 								label: `${expertiseCopy.groupBy} ${expertiseCopy.group[id]}`,
 							}))}
-							onChange={(id) => setGroupBy(id === "team" ? "team" : "none")}
+							onChange={(id) =>
+								change({ groupBy: id === "team" ? "team" : "none" })
+							}
 						/>
 					) : null}
 					{view === "topics" ? (

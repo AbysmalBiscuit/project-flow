@@ -25,6 +25,13 @@ import { z } from "zod";
 
 import { forgeKinds, trackerKinds } from "./domain.ts";
 import {
+	defaultFilter,
+	expertiseGroups,
+	expertiseViewDefaults,
+	expertiseViews,
+	noLimit,
+} from "./expertise-filter.ts";
+import {
 	defaultPageSize,
 	factoriesViewDefaults,
 	outcomeDays,
@@ -125,6 +132,38 @@ const factoriesView = z.strictObject({
 	pageSize: z
 		.strictObject({ running: pageSize, attention: pageSize, queue: pageSize })
 		.default(factoriesViewDefaults.pageSize),
+});
+
+/** The Expertise tab as the reader left it: the view, the group, the search and the filters. */
+const expertiseView = z.strictObject({
+	view: z.enum(expertiseViews).default(expertiseViewDefaults.view),
+	groupBy: z.enum(expertiseGroups).default(expertiseViewDefaults.groupBy),
+	filter: z
+		.strictObject({
+			search: z.string().default(defaultFilter.search),
+			root: z.string().nullable().default(defaultFilter.root),
+			relations: z.array(z.string()).default([]),
+			teams: z.array(z.string()).default([]),
+			withPeople: z.boolean().default(defaultFilter.withPeople),
+			withLeft: z.boolean().default(defaultFilter.withLeft),
+			topicCount: z
+				.number()
+				.int()
+				.min(noLimit)
+				.default(defaultFilter.topicCount),
+			linksPerPerson: z
+				.number()
+				.int()
+				.min(noLimit)
+				.default(defaultFilter.linksPerPerson),
+			minScore: z
+				.number()
+				.int()
+				.min(0)
+				.max(100)
+				.default(defaultFilter.minScore),
+		})
+		.default(defaultFilter),
 });
 
 /** The Memories tab that the page opens on: the tab the reader picked last. */
@@ -239,6 +278,7 @@ const configurationSchema = z
 		}),
 		factoriesView: factoriesView.default(factoriesViewDefaults),
 		memoriesView: memoriesView.default(memoriesViewDefaults),
+		expertiseView: expertiseView.default(expertiseViewDefaults),
 		hosts: z.array(declaredHost).default([]),
 		tracked: z.array(projectRef).optional(),
 		pinned: z.array(projectRef).optional(),

@@ -233,6 +233,7 @@ export function viewOnlyChange(
 		pinnedProjects: previousPins,
 		factoriesView: previousFactoriesView,
 		memoriesView: previousMemoriesView,
+		expertiseView: previousExpertiseView,
 		...rest
 	} = before;
 	const {
@@ -244,6 +245,7 @@ export function viewOnlyChange(
 		pinnedProjects: nextPins,
 		factoriesView: nextFactoriesView,
 		memoriesView: nextMemoriesView,
+		expertiseView: nextExpertiseView,
 		...kept
 	} = after;
 	const restSame = JSON.stringify(rest) === JSON.stringify(kept);
@@ -260,9 +262,12 @@ export function viewOnlyChange(
 		JSON.stringify(previousFactoriesView) !== JSON.stringify(nextFactoriesView);
 	const memoriesViewChanged =
 		JSON.stringify(previousMemoriesView) !== JSON.stringify(nextMemoriesView);
+	const expertiseViewChanged =
+		JSON.stringify(previousExpertiseView) !== JSON.stringify(nextExpertiseView);
 	return (
 		restSame &&
 		(viewsChanged ||
+			expertiseViewChanged ||
 			factoriesViewChanged ||
 			memoriesViewChanged ||
 			overviewChanged ||
