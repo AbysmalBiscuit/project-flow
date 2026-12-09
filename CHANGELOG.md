@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.1.5](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.4...v0.1.5) (2026-12-09)
+
+
+### Features
+
+* **expertise:** cached graph with assertion grading ([#915](https://github.com/AbysmalBiscuit/project-flow/issues/915)) ([e4b25e0](https://github.com/AbysmalBiscuit/project-flow/commit/e4b25e060101b802578021852baa8183580f17c2))
+* **expertise:** filters, search, team grouping and graph panels ([#917](https://github.com/AbysmalBiscuit/project-flow/issues/917)) ([64e066a](https://github.com/AbysmalBiscuit/project-flow/commit/64e066a6911bc26aa4bbe91598c80d078be636b0))
+* **expertise:** keep the view of the tab ([#930](https://github.com/AbysmalBiscuit/project-flow/issues/930)) ([678f109](https://github.com/AbysmalBiscuit/project-flow/commit/678f109a413638d7dabf38b17c05263716c4d460))
+* **expertise:** pick several graph nodes and open the panel on a pick ([#918](https://github.com/AbysmalBiscuit/project-flow/issues/918)) ([2dcf070](https://github.com/AbysmalBiscuit/project-flow/commit/2dcf0700d9feb23206b28da55260a41d4013f3a1))
+* **memories:** add a refresh button ([#922](https://github.com/AbysmalBiscuit/project-flow/issues/922)) ([3d4b5fa](https://github.com/AbysmalBiscuit/project-flow/commit/3d4b5faf22d68f30cf72ecd6d0e7da327e0316fd))
+* **memories:** bulk actions on a selection of memories ([#920](https://github.com/AbysmalBiscuit/project-flow/issues/920)) ([c7db52a](https://github.com/AbysmalBiscuit/project-flow/commit/c7db52ab0b42787422178938731118d4989b402c))
+* **memories:** find suggested merges with the duplicate check only ([#926](https://github.com/AbysmalBiscuit/project-flow/issues/926)) ([2dc654a](https://github.com/AbysmalBiscuit/project-flow/commit/2dc654ad2511921989e488579a237ff937a75409))
+* **memories:** hover looks and tooltips on memory buttons ([#919](https://github.com/AbysmalBiscuit/project-flow/issues/919)) ([dd826aa](https://github.com/AbysmalBiscuit/project-flow/commit/dd826aa9f7847fb23ca25f8586799563809e78bf))
+* **memories:** make suggested merges a tab ([#924](https://github.com/AbysmalBiscuit/project-flow/issues/924)) ([dad1fcd](https://github.com/AbysmalBiscuit/project-flow/commit/dad1fcd5fbd2979d707e7ca24541e0f4ba06e851))
+* **memories:** page memories on the factory, show merge topics as chips ([#921](https://github.com/AbysmalBiscuit/project-flow/issues/921)) ([8ecbabf](https://github.com/AbysmalBiscuit/project-flow/commit/8ecbabf226ab1581584f1ef17939a17a3176d966))
+* **memories:** put the wand on the dialog button row ([#928](https://github.com/AbysmalBiscuit/project-flow/issues/928)) ([34dcd74](https://github.com/AbysmalBiscuit/project-flow/commit/34dcd748bdfb9729980426025f817b7eb1954a00))
+* **memories:** show suggested merges ([#923](https://github.com/AbysmalBiscuit/project-flow/issues/923)) ([a193407](https://github.com/AbysmalBiscuit/project-flow/commit/a193407ba9d82ebbb0bf44f422ccc0ab87bee8af))
+* **memories:** show the progress of a merge check ([#925](https://github.com/AbysmalBiscuit/project-flow/issues/925)) ([cb33453](https://github.com/AbysmalBiscuit/project-flow/commit/cb334539b315c195e96ca4e2ec947a167cb75407))
+* **memories:** write merge text with an agent ([#927](https://github.com/AbysmalBiscuit/project-flow/issues/927)) ([085a74a](https://github.com/AbysmalBiscuit/project-flow/commit/085a74a9db4d33c2ecda3a98fb943b042894057e))
+
+
+### Bug Fixes
+
+* **expertise:** draw graph lines between dot centres ([2aa3bde](https://github.com/AbysmalBiscuit/project-flow/commit/2aa3bde30e336be6ca689f282dac84beea28fd31))
+
+
+### Performance Improvements
+
+* **expertise:** move many batches in one call ([#929](https://github.com/AbysmalBiscuit/project-flow/issues/929)) ([91cd733](https://github.com/AbysmalBiscuit/project-flow/commit/91cd73317a2430669a2843754d11dcb847eae269))
+
 ## [0.1.4](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.3...v0.1.4) (2026-12-05)
 
 
