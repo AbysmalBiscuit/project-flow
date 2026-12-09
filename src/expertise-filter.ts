@@ -1,3 +1,4 @@
+import type { Configuration } from "./configuration.ts";
 import type {
 	ExpertisePage,
 	ExpertPerson,
@@ -13,22 +14,17 @@ export const filterRelations = [
 	"asked_about",
 ] as const;
 
-/** The state of the Expertise filter menu and the search bar. */
-export type ExpertiseFilter = {
-	search: string;
-	root: string | null;
-	relations: string[];
-	/** The teams shown; empty shows every team. */
-	teams: string[];
-	withPeople: boolean;
-	withLeft: boolean;
-	/** The most topics shown. -1 shows every one, 0 shows none. */
-	topicCount: number;
-	/** The most links shown per person. -1 shows every one, 0 shows none. */
-	linksPerPerson: number;
-	/** The smallest score shown, as a percent of the top score, from 0 to 100. */
-	minScore: number;
-};
+/** The views of the Expertise tab. */
+export const expertiseViews = ["people", "topics", "review"] as const;
+
+/** How the Expertise graphs group people. */
+export const expertiseGroups = ["none", "team"] as const;
+
+/** The Expertise tab as the configuration file keeps it. */
+export type ExpertiseView = Configuration["expertiseView"];
+
+/** The state of the Expertise filter menu and the search bar. A max of `noLimit` shows every item, and `minScore` is a percent of the top score. */
+export type ExpertiseFilter = ExpertiseView["filter"];
 
 /** The count that means no limit in a max field. */
 export const noLimit = -1;
@@ -39,7 +35,7 @@ export function upTo<Item>(items: readonly Item[], limit: number): Item[] {
 }
 
 /** The filter state of a fresh Expertise tab. */
-export const defaultFilter: ExpertiseFilter = {
+export const defaultFilter = {
 	search: "",
 	root: null,
 	relations: [],
@@ -49,6 +45,13 @@ export const defaultFilter: ExpertiseFilter = {
 	topicCount: 40,
 	linksPerPerson: 4,
 	minScore: 0,
+};
+
+/** The Expertise tab of a fresh configuration. */
+export const expertiseViewDefaults = {
+	view: "people" as const,
+	groupBy: "none" as const,
+	filter: defaultFilter,
 };
 
 /** The number of filters that differ from the default, for the filter button badge. */

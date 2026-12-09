@@ -625,6 +625,86 @@ describe("settings", () => {
 		});
 	});
 
+	test("the Expertise tab saves its view, filters, group and search without a tracker poll and survives a restart", async () => {
+		const expertiseView = {
+			view: "topics",
+			groupBy: "team",
+			filter: {
+				search: "infra",
+				root: "eng",
+				relations: ["owns"],
+				teams: ["lab"],
+				withPeople: false,
+				withLeft: true,
+				topicCount: 10,
+				linksPerPerson: -1,
+				minScore: 25,
+			},
+		} satisfies Configuration["expertiseView"];
+		await withApp(
+			JSON.stringify({ pinned: [] }),
+			async (base, path, requests) => {
+				const before = (await (
+					await fetch(new URL("/api/settings", base))
+				).json()) as Configuration;
+				expect(before.expertiseView).toEqual({
+					view: "people",
+					groupBy: "none",
+					filter: {
+						search: "",
+						root: null,
+						relations: [],
+						teams: [],
+						withPeople: true,
+						withLeft: false,
+						topicCount: 40,
+						linksPerPerson: 4,
+						minScore: 0,
+					},
+				});
+				const seen = requests.length;
+				const saved = await fetch(new URL("/api/settings", base), {
+					method: "PUT",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({ ...before, expertiseView }),
+				});
+				expect(saved.status).toBe(200);
+				expect(((await saved.json()) as Configuration).expertiseView).toEqual(
+					expertiseView,
+				);
+				expect(requests.length).toBe(seen);
+				await withAppFile(path, async (restarted) => {
+					const again = (await (
+						await fetch(new URL("/api/settings", restarted))
+					).json()) as Configuration;
+					expect(again.expertiseView).toEqual(expertiseView);
+				});
+			},
+		);
+	});
+
+	test("an Expertise group the tab does not offer names the field and leaves the file", async () => {
+		await withApp(JSON.stringify({ pinned: [] }), async (base) => {
+			const before = (await (
+				await fetch(new URL("/api/settings", base))
+			).json()) as Configuration;
+			const refused = await fetch(new URL("/api/settings", base), {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					...before,
+					expertiseView: { ...before.expertiseView, groupBy: "role" },
+				}),
+			});
+			expect(refused.status).toBe(400);
+			expect(await refused.text()).toContain("expertiseView");
+			const after = (await (
+				await fetch(new URL("/api/settings", base))
+			).json()) as Configuration;
+			expect(after.expertiseView.groupBy).toBe("none");
+		});
+	});
+
 	test("the board open view round-trips", async () => {
 		await withApp(JSON.stringify({ pinned: [] }), async (base) => {
 			const before = (await (
