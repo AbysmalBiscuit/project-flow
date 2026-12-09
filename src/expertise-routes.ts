@@ -1,7 +1,7 @@
 import type { ExpertiseCache, ExpertiseWrite } from "./expertise-cache.ts";
 import {
 	assertionsOf,
-	batchVerdict,
+	batchVerdicts,
 	correctionBody,
 	mergeDecisionBody,
 } from "./expertise-page.ts";
@@ -95,14 +95,17 @@ export function expertiseRoutes(options: ExpertiseRouteOptions) {
 				});
 			},
 		},
-		"/api/expertise/batches/:batch/:verdict": {
+		"/api/expertise/batches": {
 			POST: async (request) => {
-				const verdict = batchVerdict.safeParse(request.params.verdict);
-				if (!verdict.success) {
-					return Response.json({ error: "unknown verdict" }, { status: 404 });
+				const parsed = batchVerdicts.safeParse(
+					await request.json().catch(() => null),
+				);
+				if (!parsed.success) {
+					return Response.json({ error: "invalid verdicts" }, { status: 400 });
 				}
 				return writeResponse(
-					await cache.moveBatch(request.params.batch, verdict.data),
+					await cache.moveBatches(parsed.data.verdicts),
+					(batches) => ({ batches }),
 				);
 			},
 		},

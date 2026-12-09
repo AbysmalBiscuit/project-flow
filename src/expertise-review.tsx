@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import type {
+	BatchVerdict,
 	ExpertisePage,
 	MergeProposal,
 	ReviewBatch,
@@ -11,13 +12,20 @@ import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import { Card, Pill, Source } from "./memories-cards.tsx";
 import { runTime } from "./panel-sections.tsx";
-import { useBatchVerdict, useMergeDecision } from "./queries-expertise.ts";
+import { useBatchVerdicts, useMergeDecision } from "./queries-expertise.ts";
 import { clsx } from "./ui.ts";
 
 const batchColumns = ["Person", "Relation", "Topic", "Evidence", "Author"];
 
-function BatchCard({ batch }: { batch: ReviewBatch }) {
-	const verdict = useBatchVerdict(batch.batch);
+function BatchCard({
+	batch,
+	busy,
+	onVerdict,
+}: {
+	batch: ReviewBatch;
+	busy: boolean;
+	onVerdict: (verdict: BatchVerdict) => void;
+}) {
 	const [asking, setAsking] = useState(false);
 	return (
 		<Card
@@ -61,20 +69,17 @@ function BatchCard({ batch }: { batch: ReviewBatch }) {
 					))}
 				</tbody>
 			</table>
-			{verdict.error === null ? null : (
-				<p className={clsx(styles.warn)}>{verdict.error.message}</p>
-			)}
 			<div className={clsx(styles.cardActions)}>
 				<Button
 					label={expertiseCopy.release}
 					tone="primary"
-					disabled={verdict.isPending}
-					onClick={() => verdict.mutate("release")}
+					disabled={busy}
+					onClick={() => onVerdict("release")}
 				/>
 				<Button
 					label={expertiseCopy.discard}
 					tone="danger"
-					disabled={verdict.isPending}
+					disabled={busy}
 					onClick={() => setAsking(true)}
 				/>
 			</div>
@@ -87,7 +92,7 @@ function BatchCard({ batch }: { batch: ReviewBatch }) {
 				onCancel={() => setAsking(false)}
 				onConfirm={() => {
 					setAsking(false);
-					verdict.mutate("discard");
+					onVerdict("discard");
 				}}
 			/>
 		</Card>
@@ -128,6 +133,73 @@ function MergeRow({ merge }: { merge: MergeProposal }) {
 	);
 }
 
+/** The batches in review, each with its own verdict buttons, and the buttons that decide every batch in one call. */
+function Batches({ batches }: { batches: ReviewBatch[] }) {
+	const verdicts = useBatchVerdicts();
+	const [askingAll, setAskingAll] = useState(false);
+	const decide = (ids: string[], verdict: BatchVerdict) =>
+		verdicts.mutate(ids.map((batch) => ({ batch, verdict })));
+	const every = batches.map((batch) => batch.batch);
+	const refused = (verdicts.data ?? []).flatMap((move) => move.refused);
+	return (
+		<>
+			<div className={clsx(styles.cardActions)}>
+				<h2 className={clsx(styles.kicker)}>{expertiseCopy.batches}</h2>
+				{batches.length > 1 ? (
+					<>
+						<Button
+							id="expertise-release-all"
+							label={expertiseCopy.releaseAll(batches.length)}
+							tone="primary"
+							disabled={verdicts.isPending}
+							onClick={() => decide(every, "release")}
+						/>
+						<Button
+							id="expertise-discard-all"
+							label={expertiseCopy.discardAll(batches.length)}
+							tone="danger"
+							disabled={verdicts.isPending}
+							onClick={() => setAskingAll(true)}
+						/>
+					</>
+				) : null}
+			</div>
+			{verdicts.error === null ? null : (
+				<p className={clsx(styles.warn)}>{verdicts.error.message}</p>
+			)}
+			{refused.length === 0 ? null : (
+				<p className={clsx(styles.warn)}>
+					{expertiseCopy.refusedTopics(refused.map((row) => row.topic))}
+				</p>
+			)}
+			{batches.length === 0 ? (
+				<p className={clsx(styles.note)}>{expertiseCopy.noBatches}</p>
+			) : (
+				batches.map((batch) => (
+					<BatchCard
+						key={batch.batch}
+						batch={batch}
+						busy={verdicts.isPending}
+						onVerdict={(verdict) => decide([batch.batch], verdict)}
+					/>
+				))
+			)}
+			<ConfirmDialog
+				id="expertise-discard-all-dialog"
+				open={askingAll}
+				title={expertiseCopy.discardAllTitle(batches.length)}
+				body={expertiseCopy.discardBody}
+				confirmLabel={expertiseCopy.discard}
+				onCancel={() => setAskingAll(false)}
+				onConfirm={() => {
+					setAskingAll(false);
+					decide(every, "discard");
+				}}
+			/>
+		</>
+	);
+}
+
 /** The merge proposals and the batches in review, each with the buttons that decide it. */
 export function ReviewView({ page }: { page: ExpertisePage }) {
 	return (
@@ -146,14 +218,7 @@ export function ReviewView({ page }: { page: ExpertisePage }) {
 					</ul>
 				)}
 			</Card>
-			<h2 className={clsx(styles.kicker)}>{expertiseCopy.batches}</h2>
-			{page.batches.length === 0 ? (
-				<p className={clsx(styles.note)}>{expertiseCopy.noBatches}</p>
-			) : (
-				page.batches.map((batch) => (
-					<BatchCard key={batch.batch} batch={batch} />
-				))
-			)}
+			<Batches batches={page.batches} />
 		</div>
 	);
 }

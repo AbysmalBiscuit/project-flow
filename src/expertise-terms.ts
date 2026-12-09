@@ -55,6 +55,11 @@ export const expertiseCopy = {
 	release: "Release",
 	discard: "Discard",
 	discardTitle: "Discard this batch?",
+	releaseAll: (count: number): string => `Release all ${count}`,
+	discardAll: (count: number): string => `Discard all ${count}`,
+	discardAllTitle: (count: number): string => `Discard all ${count} batches?`,
+	refusedTopics: (topics: readonly string[]): string =>
+		`The topic check refused ${topics.join(", ")}, so those assertions are withdrawn.`,
 	discardBody:
 		"The assertions of the batch become withdrawn, and no topic of the batch is written.",
 	merges: "Topic merges",

@@ -18,7 +18,8 @@ import type {
 	WorkcellRun,
 } from "./domain.ts";
 import type {
-	BatchVerdict,
+	BatchMove,
+	BatchVerdicts,
 	ExpertiseWriteResult,
 	MergeDecision,
 } from "./expertise-page.ts";
@@ -310,12 +311,11 @@ export type FactoryReader = {
 	merge: (repo: string, merge: MergeBody) => Promise<MemoryWriteResult>;
 	/** `GET /expertise/graph` of the first reachable factory that serves the expertise graph. */
 	expertiseGraph: () => Promise<GraphRead>;
-	/** `POST /expertise/batches/{batch}/{verdict}` of the factory at `url`. */
-	moveBatch: (
+	/** `POST /expertise/batches` of the factory at `url`: the move of each batch. */
+	moveBatches: (
 		url: string,
-		batch: string,
-		verdict: BatchVerdict,
-	) => Promise<ExpertiseWriteResult<true>>;
+		verdicts: BatchVerdicts,
+	) => Promise<ExpertiseWriteResult<BatchMove[]>>;
 	/** `POST /expertise/merges/{id}` of the factory at `url`, as Lev. */
 	decideMerge: (
 		url: string,

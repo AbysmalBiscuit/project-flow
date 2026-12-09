@@ -1,6 +1,7 @@
 import {
-	batchMoved,
-	type BatchVerdict,
+	batchesMovedIn,
+	type BatchMove,
+	type BatchVerdicts,
 	type CorrectionBody,
 	correctionEvidence,
 	emptyContent,
@@ -15,6 +16,7 @@ import {
 	withdrawn,
 } from "./expertise-page.ts";
 import type { ExpertiseStore, StoredExpertise } from "./expertise-store.ts";
+import { batchesPerCall } from "./factory-expertise.ts";
 import type { FactoryReader } from "./ports.ts";
 
 /** How long a read graph stays fresh. A page read after that reads the graph again. */
@@ -47,7 +49,7 @@ export function expertiseCache(deps: {
 	factories: Pick<
 		FactoryReader,
 		| "expertiseGraph"
-		| "moveBatch"
+		| "moveBatches"
 		| "decideMerge"
 		| "correctExpertise"
 		| "withdrawExpertise"
@@ -139,11 +141,28 @@ export function expertiseCache(deps: {
 		refresh,
 		/** The stored graph, or null when no factory served one yet. */
 		graph: (): ExpertiseGraph | null => stored?.graph ?? null,
-		moveBatch: (batch: string, verdict: BatchVerdict) =>
-			write(
-				(url) => deps.factories.moveBatch(url, batch, verdict),
-				(graph) => batchMoved(graph, batch, verdict),
-			),
+		/** Move the batches in calls of `batchesPerCall`. A failed call ends the move, and the stored graph keeps the moves of the calls before it. */
+		moveBatches: async (
+			verdicts: BatchVerdicts["verdicts"],
+		): Promise<ExpertiseWrite<BatchMove[]>> => {
+			const moved: BatchMove[] = [];
+			for (let start = 0; start < verdicts.length; start += batchesPerCall) {
+				const chunk = verdicts.slice(start, start + batchesPerCall);
+				const result = await write(
+					(url) => deps.factories.moveBatches(url, { verdicts: chunk }),
+					batchesMovedIn,
+				);
+				if (
+					result === null ||
+					typeof result !== "object" ||
+					!("done" in result)
+				) {
+					return result;
+				}
+				moved.push(...result.done);
+			}
+			return { done: moved };
+		},
 		decideMerge: async (id: string, decision: MergeDecision) => {
 			const result = await write(
 				(url) => deps.factories.decideMerge(url, id, decision),

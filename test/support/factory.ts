@@ -36,7 +36,7 @@ const writePaths = [
 	/^\/runs\/[^/]+\/archive$/,
 	/^\/repos\/[^/]+\/[^/]+\/memories\/[^/]+\/(votes|supersede|undo|suppress|restore)$/,
 	/^\/repos\/[^/]+\/[^/]+\/memories\/(merges|reviews)$/,
-	/^\/expertise\/batches\/[^/]+\/(release|discard)$/,
+	/^\/expertise\/batches$/,
 	/^\/expertise\/merges\/[^/]+$/,
 	/^\/expertise\/(corrections|withdrawals)$/,
 ];
@@ -158,7 +158,11 @@ export function factoryFetch(
 		}
 		const answer = answers[url.pathname];
 		const body: unknown = await (typeof answer === "function"
-			? answer(url, init?.method ?? "GET")
+			? answer(
+					url,
+					init?.method ?? "GET",
+					typeof init?.body === "string" ? init.body : undefined,
+				)
 			: answer);
 		if (body instanceof EventFeed) {
 			return body.answer(init?.signal);
