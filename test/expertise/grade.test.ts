@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import type { ExpertAssertion } from "../../src/expertise-page.ts";
 import { hub } from "../support/factory.ts";
 import {
+	assertion,
 	graph,
 	pageWhere,
 	postJson,
@@ -20,11 +21,44 @@ const daemon = {
 		method === "POST" ? Response.json({ id: "c1" }, { status: 201 }) : null,
 	"/expertise/withdrawals": (_url: URL, method: string) =>
 		method === "POST" ? { id: "a2" } : null,
-	"/expertise/batches/b1/release": (_url: URL, method: string) =>
-		method === "POST" ? { batch: "b1", count: 2, state: "live" } : null,
-	"/expertise/batches/b1/discard": (_url: URL, method: string) =>
-		method === "POST" ? { batch: "b1", count: 2, state: "withdrawn" } : null,
+	"/expertise/batches": movedAs({}),
 };
+
+type Verdicts = { verdicts: { batch: string; verdict: string }[] };
+
+/** A daemon `POST /expertise/batches` that moves each batch of the call, and refuses the topics that `refused` names for a batch. */
+function movedAs(refused: Record<string, { topic: string; reason: string }[]>) {
+	return (_url: URL, method: string, body?: string) => {
+		if (method !== "POST" || body === undefined) {
+			return null;
+		}
+		const { verdicts } = JSON.parse(body) as Verdicts;
+		return {
+			batches: verdicts.map(({ batch, verdict }) => ({
+				batch,
+				count: 2 - (refused[batch]?.length ?? 0),
+				state: verdict === "release" ? "live" : "withdrawn",
+				refused: refused[batch] ?? [],
+			})),
+		};
+	};
+}
+
+const twoBatches = {
+	...graph,
+	assertions: [
+		...graph.assertions,
+		assertion("r3", "p1", "eng/infra", {
+			state: "review",
+			batch: "b2",
+			created_at: "2026-11-02T11:00:00Z",
+		}),
+	],
+};
+
+const verdictsOf = (batches: string[], verdict: string) => ({
+	verdicts: batches.map((batch) => ({ batch, verdict })),
+});
 
 async function assertionsOf(
 	base: string,
@@ -123,9 +157,15 @@ test("a released batch shows its assertions as live, and a discarded batch leave
 	const released = await serveExpertise(daemon, { config: lev });
 	try {
 		await pageWhere(released.base, served);
-		await fetch(new URL("/api/expertise/batches/b1/release", released.base), {
-			method: "POST",
-		});
+		const response = await postJson(
+			released.base,
+			"/api/expertise/batches",
+			verdictsOf(["b1"], "release"),
+		);
+		expect(response.status).toBe(200);
+		expect(released.posts()).toEqual([
+			{ path: "/expertise/batches", body: verdictsOf(["b1"], "release") },
+		]);
 		const page = await readPage(released.base);
 		expect(page.batches).toEqual([]);
 		expect(
@@ -137,13 +177,127 @@ test("a released batch shows its assertions as live, and a discarded batch leave
 	const discarded = await serveExpertise(daemon, { config: lev });
 	try {
 		await pageWhere(discarded.base, served);
-		await fetch(new URL("/api/expertise/batches/b1/discard", discarded.base), {
-			method: "POST",
-		});
+		await postJson(
+			discarded.base,
+			"/api/expertise/batches",
+			verdictsOf(["b1"], "discard"),
+		);
 		const page = await readPage(discarded.base);
 		expect(page.batches).toEqual([]);
 		expect(await assertionsOf(discarded.base, "topic=eng")).toEqual([]);
 	} finally {
 		await discarded.stop();
+	}
+});
+
+test("the verdicts of many batches go to the daemon in one call, and the page drops every batch", async () => {
+	const app = await serveExpertise(
+		{ ...daemon, "/expertise/graph": twoBatches },
+		{ config: lev },
+	);
+	try {
+		await pageWhere(app.base, served);
+		const response = await postJson(
+			app.base,
+			"/api/expertise/batches",
+			verdictsOf(["b1", "b2"], "release"),
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			batches: [
+				{ batch: "b1", count: 2, state: "live", refused: [] },
+				{ batch: "b2", count: 2, state: "live", refused: [] },
+			],
+		});
+		expect(app.posts()).toEqual([
+			{
+				path: "/expertise/batches",
+				body: verdictsOf(["b1", "b2"], "release"),
+			},
+		]);
+		expect((await readPage(app.base)).batches).toEqual([]);
+		expect(
+			(await assertionsOf(app.base, "topic=eng/infra")).map((row) => row.id),
+		).toContain("r3");
+	} finally {
+		await app.stop();
+	}
+});
+
+test("a release of more batches than one daemon call takes goes out in calls of fifty", async () => {
+	const batches = Array.from({ length: 120 }, (_, index) => `b${index}`);
+	const app = await serveExpertise(
+		{
+			...daemon,
+			"/expertise/graph": {
+				...graph,
+				assertions: batches.map((batch) =>
+					assertion(`r-${batch}`, "p1", "eng", { state: "review", batch }),
+				),
+			},
+		},
+		{ config: lev },
+	);
+	try {
+		await pageWhere(app.base, served);
+		const response = await postJson(
+			app.base,
+			"/api/expertise/batches",
+			verdictsOf(batches, "discard"),
+		);
+		expect(response.status).toBe(200);
+		expect(
+			((await response.json()) as Verdicts & { batches: unknown[] }).batches,
+		).toHaveLength(120);
+		expect(app.posts().map((post) => post.body)).toEqual([
+			verdictsOf(batches.slice(0, 50), "discard"),
+			verdictsOf(batches.slice(50, 100), "discard"),
+			verdictsOf(batches.slice(100), "discard"),
+		]);
+		expect((await readPage(app.base)).batches).toEqual([]);
+	} finally {
+		await app.stop();
+	}
+});
+
+test("a release names each topic the daemon refused, and the page drops the refused assertions", async () => {
+	const refusal = { topic: "eng", reason: "generic_word" };
+	const app = await serveExpertise(
+		{
+			...daemon,
+			"/expertise/graph": twoBatches,
+			"/expertise/batches": movedAs({ b1: [refusal] }),
+		},
+		{ config: lev },
+	);
+	try {
+		await pageWhere(app.base, served);
+		const response = await postJson(
+			app.base,
+			"/api/expertise/batches",
+			verdictsOf(["b1", "b2"], "release"),
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toMatchObject({
+			batches: [{ batch: "b1", refused: [refusal] }, { batch: "b2" }],
+		});
+		expect((await readPage(app.base)).batches).toEqual([]);
+		expect(await assertionsOf(app.base, "topic=eng")).toEqual([]);
+	} finally {
+		await app.stop();
+	}
+});
+
+test("a batch verdict body with no batch sends nothing", async () => {
+	const app = await serveExpertise(daemon, { config: lev });
+	try {
+		await pageWhere(app.base, served);
+		const response = await postJson(app.base, "/api/expertise/batches", {
+			verdicts: [],
+		});
+		expect(response.status).toBe(400);
+		expect(app.posts()).toEqual([]);
+	} finally {
+		await app.stop();
 	}
 });

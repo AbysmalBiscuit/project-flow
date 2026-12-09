@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import type {
-	BatchVerdict,
-	CorrectionBody,
-	MergeDecision,
+import {
+	batchesMoved,
+	type BatchVerdicts,
+	type CorrectionBody,
+	type MergeDecision,
 } from "./expertise-page.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import { pageQuery } from "./queries-page.ts";
 
-async function postExpertise(path: string, body: unknown): Promise<void> {
+async function postExpertise(path: string, body: unknown): Promise<unknown> {
 	const response = await fetch(path, {
 		method: "POST",
 		headers: { "content-type": "application/json" },
@@ -20,6 +21,7 @@ async function postExpertise(path: string, body: unknown): Promise<void> {
 		} | null;
 		throw new Error(reply?.error ?? expertiseCopy.writeFailed);
 	}
+	return response.json();
 }
 
 /** Read the page and every assertion list again, since a write changes the stored graph. */
@@ -29,14 +31,14 @@ function useReadAgain() {
 		queries.invalidateQueries({ queryKey: pageQuery.expertise.queryKey });
 }
 
-export function useBatchVerdict(batch: string) {
+/** Release or discard batches in review, in one call: the move of each batch. */
+export function useBatchVerdicts() {
 	const readAgain = useReadAgain();
 	return useMutation({
-		mutationFn: (verdict: BatchVerdict) =>
-			postExpertise(
-				`/api/expertise/batches/${encodeURIComponent(batch)}/${verdict}`,
-				{},
-			),
+		mutationFn: async (verdicts: BatchVerdicts["verdicts"]) =>
+			batchesMoved.parse(
+				await postExpertise("/api/expertise/batches", { verdicts }),
+			).batches,
 		onSuccess: readAgain,
 	});
 }

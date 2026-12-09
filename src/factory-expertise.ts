@@ -1,6 +1,7 @@
 import type { Factory } from "./configuration.ts";
 import {
-	type BatchVerdict,
+	batchesMoved,
+	type BatchVerdicts,
 	type ExpertiseGraph,
 	expertiseGraph,
 	type ExpertiseWriteResult,
@@ -10,8 +11,11 @@ import { reader, Unreachable } from "./factory-http.ts";
 import { levSender, reasonOf } from "./factory-run-actions.ts";
 import type { Fetch } from "./fetch.ts";
 
-/** A daemon reads the whole graph from its store, which takes far longer than other factory reads. */
-export const graphReadLimitMs = 180_000;
+/** A daemon reads the whole graph from its store, and a batch move checks and embeds topics, which take far longer than other factory requests. */
+export const graphLimitMs = 180_000;
+
+/** The most batches that one daemon call moves, as the workcell CLI sends them, so that each call answers in time. */
+export const batchesPerCall = 50;
 
 /** The answer of one read of the graph: the graph and the factory that served it, the refusal, "not served" when every factory answered 404, or null when none answered. */
 export type GraphRead =
@@ -37,7 +41,7 @@ export function factoryExpertiseReader(deps: {
 				fetchImpl,
 				factory.url,
 				signal,
-				graphReadLimitMs,
+				graphLimitMs,
 			)("/expertise/graph");
 			if (response.status === 404) {
 				return "404";
@@ -63,9 +67,15 @@ export function factoryExpertiseReader(deps: {
 		path: string,
 		json: unknown,
 		answer: (body: unknown) => T | undefined,
+		limitMs?: number,
 	): Promise<ExpertiseWriteResult<T>> => {
 		try {
-			const response = await reader(fetchImpl, url, signal)(path, { json });
+			const response = await reader(
+				fetchImpl,
+				url,
+				signal,
+				limitMs,
+			)(path, { json });
 			if (response.ok) {
 				const done = answer(await response.json().catch(() => null));
 				return done === undefined ? null : { done };
@@ -107,13 +117,14 @@ export function factoryExpertiseReader(deps: {
 				? "not served"
 				: null;
 		},
-		/** `POST /expertise/batches/{batch}/{verdict}` of the factory at `url`. */
-		moveBatch: (url: string, batch: string, verdict: BatchVerdict) =>
+		/** `POST /expertise/batches` of the factory at `url`: the move of each batch. */
+		moveBatches: (url: string, verdicts: BatchVerdicts) =>
 			write(
 				url,
-				`/expertise/batches/${encodeURIComponent(batch)}/${verdict}`,
-				{},
-				accepted,
+				"/expertise/batches",
+				verdicts,
+				(body) => batchesMoved.safeParse(body).data?.batches,
+				graphLimitMs,
 			),
 		/** `POST /expertise/merges/{id}` of the factory at `url`, as Lev. */
 		decideMerge: (url: string, mergeId: string, decision: MergeDecision) =>

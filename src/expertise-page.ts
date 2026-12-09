@@ -71,8 +71,34 @@ export type ExpertiseGraph = z.infer<typeof expertiseGraph>;
 /** A graph as the daemon sends it, before the defaults of the schema apply. */
 export type ExpertiseGraphReply = z.input<typeof expertiseGraph>;
 
-/** What Lev decides on a batch in review, as the daemon names the route. */
+/** What Lev decides on a batch in review. */
 export const batchVerdict = z.enum(["release", "discard"]);
+
+/** The body of `POST /api/expertise/batches` and of the daemon `POST /expertise/batches`: each batch in review with its verdict. */
+export const batchVerdicts = z.strictObject({
+	verdicts: z
+		.array(z.strictObject({ batch: z.string().min(1), verdict: batchVerdict }))
+		.min(1),
+});
+
+export type BatchVerdicts = z.infer<typeof batchVerdicts>;
+
+/** The move of one batch: how many assertions moved, to which state, and each topic that the topic check of a release refused. */
+const batchMove = z.object({
+	batch: z.string(),
+	count: z.number(),
+	state: z.string(),
+	refused: z
+		.array(
+			z.object({ topic: z.string(), reason: z.string(), parent: nullable }),
+		)
+		.default([]),
+});
+
+export type BatchMove = z.infer<typeof batchMove>;
+
+/** The answer of the daemon `POST /expertise/batches`: the move of each batch, in the order of the call. */
+export const batchesMoved = z.object({ batches: z.array(batchMove) });
 
 /** What Lev decides on a merge proposal. */
 export const mergeDecision = z.enum(["confirm", "reject"]);
@@ -476,19 +502,23 @@ export function withCorrection(
 	};
 }
 
-/** The graph after the daemon released or discarded the batch. */
-export function batchMoved(
+/** The graph after the daemon moved the batches. A released assertion goes live, unless the topic check refused its topic. */
+export function batchesMovedIn(
 	graph: ExpertiseGraph,
-	batch: string,
-	verdict: BatchVerdict,
+	moves: readonly BatchMove[],
 ): ExpertiseGraph {
+	const byBatch = new Map(moves.map((move) => [move.batch, move]));
 	return {
 		...graph,
 		assertions: graph.assertions.flatMap((row) => {
-			if (row.batch !== batch || row.state !== "review") {
+			const move = row.batch === null ? undefined : byBatch.get(row.batch);
+			if (move === undefined || row.state !== "review") {
 				return [row];
 			}
-			return verdict === "release" ? [{ ...row, state: "live" as const }] : [];
+			const live =
+				move.state === "live" &&
+				!move.refused.some((refusal) => refusal.topic === row.topic);
+			return live ? [{ ...row, state: "live" as const }] : [];
 		}),
 	};
 }

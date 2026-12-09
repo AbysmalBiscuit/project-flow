@@ -144,24 +144,28 @@ test("a release and a merge confirm go to the daemon that served the graph, the 
 	const app = await serveExpertise({
 		...hub,
 		"/expertise/graph": graph,
-		"/expertise/batches/b1/release": (_url: URL, method: string) =>
-			method === "POST" ? { batch: "b1", count: 2, state: "live" } : null,
+		"/expertise/batches": (_url: URL, method: string) =>
+			method === "POST"
+				? { batches: [{ batch: "b1", count: 2, state: "live", refused: [] }] }
+				: null,
 		"/expertise/merges/m1": (_url: URL, method: string) =>
 			method === "POST" ? { merge: {}, moved: 0 } : null,
 	});
 	try {
 		await pageWhere(app.base, served);
-		const released = await fetch(
-			new URL("/api/expertise/batches/b1/release", app.base),
-			{ method: "POST" },
-		);
+		const released = await postJson(app.base, "/api/expertise/batches", {
+			verdicts: [{ batch: "b1", verdict: "release" }],
+		});
 		expect(released.status).toBe(200);
 		const confirmed = await postJson(app.base, "/api/expertise/merges/m1", {
 			decision: "confirm",
 		});
 		expect(confirmed.status).toBe(200);
 		expect(app.posts()).toEqual([
-			{ path: "/expertise/batches/b1/release", body: {} },
+			{
+				path: "/expertise/batches",
+				body: { verdicts: [{ batch: "b1", verdict: "release" }] },
+			},
 			{
 				path: "/expertise/merges/m1",
 				body: { decision: "confirm", decider: "lev" },
