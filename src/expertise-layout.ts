@@ -26,13 +26,63 @@ const GROUP_RING_UNIT = 220;
 const GROUP_RING_MIN_RADIUS = 300;
 const GROUPED_PULL = 0.25;
 const UNGROUPED_PULL = 0.04;
+const MAX_TICKS = 400;
+const MIN_TICKS = 60;
+/** The node count up to which the layout runs every tick; a larger graph runs fewer, so the layout cost stays near this size. */
+const FULL_TICK_NODES = 600;
+
+/** The tick count for a graph of `count` nodes. */
+function ticksFor(count: number): number {
+	return Math.round(
+		Math.min(
+			MAX_TICKS,
+			Math.max(MIN_TICKS, (MAX_TICKS * FULL_TICK_NODES) / count),
+		),
+	);
+}
+
+/** The nodes in breadth-first order along the links, so that d3 seeds linked nodes near each other on its start spiral. */
+function linkedOrder(
+	nodes: readonly ForceNode[],
+	links: readonly ForceLink[],
+): ForceNode[] {
+	const neighbours = new Map<string, string[]>();
+	const join = (from: string, to: string) => {
+		const list = neighbours.get(from);
+		if (list === undefined) neighbours.set(from, [to]);
+		else list.push(to);
+	};
+	for (const link of links) {
+		join(link.source, link.target);
+		join(link.target, link.source);
+	}
+	const byId = new Map(nodes.map((node) => [node.id, node]));
+	const seen = new Set<string>();
+	const ordered: ForceNode[] = [];
+	for (const start of nodes) {
+		if (seen.has(start.id)) continue;
+		seen.add(start.id);
+		const queue = [start.id];
+		for (let at = 0; at < queue.length; at++) {
+			const id = queue[at] ?? "";
+			const node = byId.get(id);
+			if (node !== undefined) ordered.push(node);
+			for (const next of neighbours.get(id) ?? []) {
+				if (seen.has(next) || !byId.has(next)) continue;
+				seen.add(next);
+				queue.push(next);
+			}
+		}
+	}
+	return ordered;
+}
 
 /** The centre of each node of an undirected weighted graph, laid out with d3-force. */
 export function forcePlaces(
 	nodes: readonly ForceNode[],
 	links: readonly ForceLink[],
 ): Map<string, Point> {
-	const data: Datum[] = nodes.map((node) => ({ ...node }));
+	const data: Datum[] = linkedOrder(nodes, links).map((node) => ({ ...node }));
 	const ids = new Set(data.map((datum) => datum.id));
 	const shown = links
 		.filter((link) => ids.has(link.source) && ids.has(link.target))
@@ -54,7 +104,7 @@ export function forcePlaces(
 	};
 	const pullOf = (datum: Datum): number =>
 		pointsOf(datum).length === 0 ? UNGROUPED_PULL : GROUPED_PULL;
-	forceSimulation(data)
+	const simulation = forceSimulation(data)
 		.force(
 			"link",
 			forceLink<Datum, ForceLink & { source: string; target: string }>(shown)
@@ -69,8 +119,9 @@ export function forcePlaces(
 		)
 		.force("x", forceX<Datum>((datum) => targetOf(datum).x).strength(pullOf))
 		.force("y", forceY<Datum>((datum) => targetOf(datum).y).strength(pullOf))
-		.stop()
-		.tick(400);
+		.stop();
+	const ticks = ticksFor(data.length);
+	simulation.alphaDecay(1 - simulation.alphaMin() ** (1 / ticks)).tick(ticks);
 	return new Map(
 		data.map((datum) => [datum.id, { x: datum.x ?? 0, y: datum.y ?? 0 }]),
 	);

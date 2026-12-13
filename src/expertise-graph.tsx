@@ -4,20 +4,23 @@ import * as stylex from "@stylexjs/stylex";
 import {
 	Background,
 	BackgroundVariant,
-	BaseEdge,
-	type Edge,
-	type EdgeProps,
-	Handle,
 	type Node,
 	type NodeProps,
-	Position,
 	ReactFlow,
+	type ReactFlowInstance,
 	ReactFlowProvider,
-	useInternalNode,
+	useStore,
 } from "@xyflow/react";
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { board } from "./board-styles.ts";
+import {
+	diameterOf,
+	dotBatches,
+	Drawing,
+	lineBatches,
+	nearestNode,
+} from "./expertise-canvas.tsx";
 import { forcePlaces } from "./expertise-layout.ts";
 import { LegendFrame } from "./graph-core-view.tsx";
 import { float, FloatPanel } from "./graph-float.tsx";
@@ -89,13 +92,6 @@ const styles = stylex.create({
 		fontSize: type.tag,
 		whiteSpace: "nowrap",
 	},
-	handle: {
-		position: "absolute",
-		top: "50%",
-		left: "50%",
-		opacity: 0,
-		pointerEvents: "none",
-	},
 	legendDot: {
 		display: "inline-block",
 		flexShrink: 0,
@@ -165,6 +161,17 @@ type DotData = GraphNode & {
 	diameter: number;
 };
 
+type DotNode = Node<DotData, "dot">;
+
+/** The zoom under which a label is too small to read, so the graph draws its dots as a sketch in place of nodes. */
+const SKETCH_ZOOM = 0.45;
+
+/** The distance in screen pixels within which a click on the sketch picks a dot. */
+const SKETCH_HIT = 8;
+
+/** Fit options that count the nodes the sketch hides. */
+const fitOptions = { padding: 0.1, includeHiddenNodes: true };
+
 type LegendShape =
 	| "person"
 	| "personLarge"
@@ -232,18 +239,6 @@ function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
 				)}
 				style={{ width: data.diameter, height: data.diameter }}
 			/>
-			<Handle
-				type="target"
-				position={Position.Top}
-				className={clsx(styles.handle)}
-				style={{ top: data.diameter / 2 }}
-			/>
-			<Handle
-				type="source"
-				position={Position.Bottom}
-				className={clsx(styles.handle)}
-				style={{ top: data.diameter / 2 }}
-			/>
 			<span className={clsx(styles.label)}>{data.label}</span>
 			{data.meta === null ? null : (
 				<span className={clsx(styles.meta)}>{data.meta}</span>
@@ -254,28 +249,12 @@ function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
 
 const nodeTypes = { dot: Dot };
 
-const centreOf = (node: Node<DotData> | undefined) =>
-	node === undefined
-		? null
-		: {
-				x: node.position.x + node.data.diameter / 2,
-				y: node.position.y + node.data.diameter / 2,
-			};
-
-/** A straight line between the dot centres; it does not read the handle bounds, so the label under a dot cannot shift it. */
-function CentreLine({ source, target, style }: EdgeProps) {
-	const from = centreOf(useInternalNode<Node<DotData>>(source));
-	const to = centreOf(useInternalNode<Node<DotData>>(target));
-	if (from === null || to === null) return null;
-	return (
-		<BaseEdge path={`M ${from.x} ${from.y} L ${to.x} ${to.y}`} style={style} />
-	);
+/** Reports whether the zoom is under `SKETCH_ZOOM`; it renders inside the flow, where the zoom is in the store. */
+function ZoomWatch({ onSketch }: { onSketch: (sketch: boolean) => void }) {
+	const sketch = useStore((state) => state.transform[2] < SKETCH_ZOOM);
+	useEffect(() => onSketch(sketch), [sketch, onSketch]);
+	return null;
 }
-
-const edgeTypes = { centre: CentreLine };
-
-const diameterOf = (node: GraphNode) =>
-	(node.kind === "topic" ? 18 : 14) + node.size * 30;
 
 /** A force graph of people and topics. A pick fades each node that no link joins to a picked node. Shift adds nodes to the picks by click or drag, and Esc clears them. */
 export function ExpertiseGraph({
@@ -339,9 +318,11 @@ export function ExpertiseGraph({
 		return found;
 	}, [links, pickSet]);
 	const dragged = useRef<Set<string> | null>(null);
+	const flow = useRef<ReactFlowInstance<DotNode> | null>(null);
+	const [sketched, setSketched] = useState(false);
 	useShortcut("clearExpertPicks", () => onPick([]), picked.length > 0);
 	const flowNodes = useMemo(
-		(): Node<DotData, "dot">[] =>
+		(): DotNode[] =>
 			nodes.map((node) => {
 				const diameter = diameterOf(node);
 				const place = places.get(node.id) ?? { x: 0, y: 0 };
@@ -351,6 +332,7 @@ export function ExpertiseGraph({
 					position: { x: place.x - diameter / 2, y: place.y - diameter / 2 },
 					width: diameter,
 					height: diameter,
+					hidden: sketched,
 					data: {
 						...node,
 						diameter,
@@ -359,30 +341,27 @@ export function ExpertiseGraph({
 					},
 				};
 			}),
-		[nodes, places, near, pickSet],
+		[nodes, places, near, pickSet, sketched],
 	);
-	const flowEdges = useMemo(
-		(): Edge[] =>
-			links.map((link) => {
-				const lit =
-					near === null ||
-					(near.has(link.source) &&
-						near.has(link.target) &&
-						(pickSet.has(link.source) || pickSet.has(link.target)));
-				return {
-					id: link.id,
-					source: link.source,
-					target: link.target,
-					type: "centre",
-					style: {
-						strokeWidth: 1 + link.weight * 5,
-						opacity: lit ? 0.35 + link.weight * 0.5 : 0.06,
-						...(link.dashed ? { strokeDasharray: "4 4" } : {}),
-					},
-				};
-			}),
-		[links, near, pickSet],
+	const lines = useMemo(
+		() => lineBatches(links, places, near, pickSet),
+		[links, places, near, pickSet],
 	);
+	const dots = useMemo(
+		() => (sketched ? dotBatches(nodes, places, near, pickSet) : []),
+		[sketched, nodes, places, near, pickSet],
+	);
+	const pickNode = (nodeId: string, adding: boolean) => {
+		if (adding) {
+			onPick(
+				pickSet.has(nodeId)
+					? picked.filter((id) => id !== nodeId)
+					: [...picked, nodeId],
+			);
+			return;
+		}
+		onPick(picked.length === 1 && picked[0] === nodeId ? [] : [nodeId]);
+	};
 	return (
 		<section
 			id={id}
@@ -394,9 +373,8 @@ export function ExpertiseGraph({
 					<ReactFlow
 						key={shape}
 						nodes={flowNodes}
-						edges={flowEdges}
 						nodeTypes={nodeTypes}
-						edgeTypes={edgeTypes}
+						onlyRenderVisibleElements
 						nodesDraggable={false}
 						nodesConnectable={false}
 						elementsSelectable
@@ -423,26 +401,35 @@ export function ExpertiseGraph({
 							}
 						}}
 						zoomOnDoubleClick={false}
-						onNodeClick={(event, node) => {
-							if (event.shiftKey) {
-								onPick(
-									pickSet.has(node.id)
-										? picked.filter((id) => id !== node.id)
-										: [...picked, node.id],
-								);
-								return;
-							}
-							onPick(
-								picked.length === 1 && picked[0] === node.id ? [] : [node.id],
-							);
+						onNodeClick={(event, node) => pickNode(node.id, event.shiftKey)}
+						onPaneClick={(event) => {
+							const view = flow.current;
+							const hit =
+								sketched && view !== null
+									? nearestNode(
+											nodes,
+											places,
+											view.screenToFlowPosition({
+												x: event.clientX,
+												y: event.clientY,
+											}),
+											SKETCH_HIT / view.getZoom(),
+										)
+									: null;
+							if (hit === null) onPick([]);
+							else pickNode(hit, event.shiftKey);
 						}}
-						onPaneClick={() => onPick([])}
+						onInit={(view) => {
+							flow.current = view;
+						}}
 						minZoom={0.05}
 						fitView
-						fitViewOptions={{ padding: 0.1 }}
+						fitViewOptions={fitOptions}
 						proOptions={{ hideAttribution: true }}
 					>
 						<Background variant={BackgroundVariant.Dots} gap={18} />
+						<ZoomWatch onSketch={setSketched} />
+						<Drawing lines={lines} dots={dots} />
 					</ReactFlow>
 					{legend === undefined ? null : (
 						<div className={clsx(float.overlay)} data-graph-overlay="">
@@ -464,7 +451,7 @@ export function ExpertiseGraph({
 									probeId={`${id}-viewport`}
 									fitId={`${id}-fit`}
 									scope={`#${id}`}
-									fitOptions={() => ({ padding: 0.1 })}
+									fitOptions={() => fitOptions}
 								/>
 							</div>
 						</FloatPanel>
