@@ -20,9 +20,12 @@ import {
 	Drawing,
 	lineBatches,
 	nearestNode,
+	SKETCH_ZOOM,
+	sketchLabels,
 } from "./expertise-canvas.tsx";
 import { forcePlaces } from "./expertise-layout.ts";
 import { LegendFrame } from "./graph-core-view.tsx";
+import type { Point } from "./graph-core.ts";
 import { float, FloatPanel } from "./graph-float.tsx";
 import { GraphTools } from "./graph-pane.tsx";
 import { useShortcut } from "./shortcuts.ts";
@@ -163,8 +166,8 @@ type DotData = GraphNode & {
 
 type DotNode = Node<DotData, "dot">;
 
-/** The zoom under which a label is too small to read, so the graph draws its dots as a sketch in place of nodes. */
-const SKETCH_ZOOM = 0.45;
+/** The most nodes in view that the graph renders as live nodes; with more in view, the canvas draws them as a sketch. */
+const LIVE_NODES = 150;
 
 /** The distance in screen pixels within which a click on the sketch picks a dot. */
 const SKETCH_HIT = 8;
@@ -249,9 +252,35 @@ function Dot({ data }: NodeProps<Node<DotData, "dot">>) {
 
 const nodeTypes = { dot: Dot };
 
-/** Reports whether the zoom is under `SKETCH_ZOOM`; it renders inside the flow, where the zoom is in the store. */
-function ZoomWatch({ onSketch }: { onSketch: (sketch: boolean) => void }) {
-	const sketch = useStore((state) => state.transform[2] < SKETCH_ZOOM);
+/** Reports whether the graph is a sketch: the zoom is under `SKETCH_ZOOM`, or more than `LIVE_NODES` nodes are in view. It renders inside the flow, where the viewport is in the store. */
+function SketchWatch({
+	points,
+	onSketch,
+}: {
+	points: readonly Point[];
+	onSketch: (sketch: boolean) => void;
+}) {
+	const sketch = useStore((state) => {
+		const [x, y, zoom] = state.transform;
+		if (zoom < SKETCH_ZOOM) return true;
+		const left = -x / zoom;
+		const top = -y / zoom;
+		const right = left + state.width / zoom;
+		const bottom = top + state.height / zoom;
+		let inView = 0;
+		for (const point of points) {
+			if (
+				point.x >= left &&
+				point.x <= right &&
+				point.y >= top &&
+				point.y <= bottom &&
+				++inView > LIVE_NODES
+			) {
+				return true;
+			}
+		}
+		return false;
+	});
 	useEffect(() => onSketch(sketch), [sketch, onSketch]);
 	return null;
 }
@@ -351,6 +380,11 @@ export function ExpertiseGraph({
 		() => (sketched ? dotBatches(nodes, places, near, pickSet) : []),
 		[sketched, nodes, places, near, pickSet],
 	);
+	const labels = useMemo(
+		() => (sketched ? sketchLabels(nodes, places, near) : []),
+		[sketched, nodes, places, near],
+	);
+	const points = useMemo(() => [...places.values()], [places]);
 	const pickNode = (nodeId: string, adding: boolean) => {
 		if (adding) {
 			onPick(
@@ -422,14 +456,14 @@ export function ExpertiseGraph({
 						onInit={(view) => {
 							flow.current = view;
 						}}
-						minZoom={0.05}
+						minZoom={0.02}
 						fitView
 						fitViewOptions={fitOptions}
 						proOptions={{ hideAttribution: true }}
 					>
 						<Background variant={BackgroundVariant.Dots} gap={18} />
-						<ZoomWatch onSketch={setSketched} />
-						<Drawing lines={lines} dots={dots} />
+						<SketchWatch points={points} onSketch={setSketched} />
+						<Drawing lines={lines} dots={dots} labels={labels} />
 					</ReactFlow>
 					{legend === undefined ? null : (
 						<div className={clsx(float.overlay)} data-graph-overlay="">

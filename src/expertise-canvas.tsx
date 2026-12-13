@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import type { GraphLink, GraphNode } from "./expertise-graph.tsx";
 import type { Point } from "./graph-core.ts";
-import { colours, stateColours } from "./tokens.stylex.ts";
+import { colours, stateColours, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
 
 const styles = stylex.create({
@@ -15,6 +15,8 @@ const styles = stylex.create({
 		width: "100%",
 		height: "100%",
 		pointerEvents: "none",
+		fontSize: type.meta,
+		fontWeight: type.weight,
 	},
 });
 
@@ -30,14 +32,17 @@ const toneColours = [
 	stateColours.backlog,
 ];
 
-/** One path that draws every link of one look. */
+/** The links of one look, as flat `x1, y1, x2, y2` runs. */
 type LineBatch = {
 	key: string;
-	path: string;
+	segments: number[];
 	width: number;
 	opacity: number;
 	dashed: boolean;
 };
+
+/** The dash and gap length of a dashed link, in screen pixels, so that a zoomed-in link draws few dashes. */
+const DASH = 4;
 
 /** The weight steps that the link widths round to, so that the links fall into few batches. */
 const WEIGHT_STEPS = 5;
@@ -63,16 +68,54 @@ export function lineBatches(
 		const key = `${lit}-${link.dashed}-${weight}`;
 		const batch = batches.get(key) ?? {
 			key,
-			path: "",
+			segments: [],
 			width: 1 + weight * 5,
 			opacity: lit ? 0.35 + weight * 0.5 : 0.06,
 			dashed: link.dashed,
 		};
-		batch.path += `M ${from.x} ${from.y} L ${to.x} ${to.y} `;
+		batch.segments.push(from.x, from.y, to.x, to.y);
 		batches.set(key, batch);
 	}
 	return [...batches.values()];
 }
+
+/** The zoom under which a label is too small to read, so the canvas draws no labels. */
+export const SKETCH_ZOOM = 0.45;
+
+/** A label that the canvas draws under a sketch dot. */
+type Label = {
+	x: number;
+	y: number;
+	/** The distance from the dot centre to the top of the text. */
+	offset: number;
+	text: string;
+	faded: boolean;
+};
+
+/** The labels of the sketch dots, under their dots. */
+export function sketchLabels(
+	nodes: readonly GraphNode[],
+	places: ReadonlyMap<string, Point>,
+	near: ReadonlySet<string> | null,
+): Label[] {
+	return nodes.flatMap((node) => {
+		const place = places.get(node.id);
+		return place === undefined
+			? []
+			: [
+					{
+						x: place.x,
+						y: place.y,
+						offset: diameterOf(node) / 2 + LABEL_GAP,
+						text: node.label,
+						faded: near !== null && !near.has(node.id),
+					},
+				];
+	});
+}
+
+/** The space between a sketch dot and its label, in flow units. */
+const LABEL_GAP = 2;
 
 /** One path that draws every sketch dot of one look. */
 type DotBatch = {
@@ -119,18 +162,16 @@ function resolvedColour(element: HTMLElement, value: string): string {
 export function Drawing({
 	lines,
 	dots,
+	labels,
 }: {
 	lines: readonly LineBatch[];
 	dots: readonly DotBatch[];
+	labels: readonly Label[];
 }) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const [x, y, zoom] = useStore((state) => state.transform);
 	const width = useStore((state) => state.width);
 	const height = useStore((state) => state.height);
-	const lineShapes = useMemo(
-		() => lines.map((batch) => ({ ...batch, shape: new Path2D(batch.path) })),
-		[lines],
-	);
 	const dotShapes = useMemo(
 		() => dots.map((batch) => ({ ...batch, shape: new Path2D(batch.path) })),
 		[dots],
@@ -150,12 +191,34 @@ export function Drawing({
 			ratio * x,
 			ratio * y,
 		);
+		const left = -x / zoom;
+		const top = -y / zoom;
+		const right = left + width / zoom;
+		const bottom = top + height / zoom;
 		context.strokeStyle = resolvedColour(element, colours.graphEdge);
-		for (const batch of lineShapes) {
+		for (const batch of lines) {
 			context.globalAlpha = batch.opacity;
 			context.lineWidth = batch.width;
-			context.setLineDash(batch.dashed ? [4, 4] : []);
-			context.stroke(batch.shape);
+			context.setLineDash(batch.dashed ? [DASH / zoom, DASH / zoom] : []);
+			context.beginPath();
+			const run = batch.segments;
+			for (let at = 0; at + 3 < run.length; at += 4) {
+				const x1 = run[at] ?? 0;
+				const y1 = run[at + 1] ?? 0;
+				const x2 = run[at + 2] ?? 0;
+				const y2 = run[at + 3] ?? 0;
+				if (
+					Math.max(x1, x2) < left ||
+					Math.min(x1, x2) > right ||
+					Math.max(y1, y2) < top ||
+					Math.min(y1, y2) > bottom
+				) {
+					continue;
+				}
+				context.moveTo(x1, y1);
+				context.lineTo(x2, y2);
+			}
+			context.stroke();
 		}
 		const plain = resolvedColour(element, colours.lineStrong);
 		const focus = resolvedColour(element, colours.focus);
@@ -169,7 +232,25 @@ export function Drawing({
 					: (tones[batch.tone] ?? plain);
 			context.fill(batch.shape);
 		}
-	}, [x, y, zoom, width, height, lineShapes, dotShapes]);
+		if (zoom < SKETCH_ZOOM || labels.length === 0) return;
+		const style = getComputedStyle(element);
+		context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+		context.textAlign = "center";
+		context.textBaseline = "top";
+		context.fillStyle = resolvedColour(element, colours.ink);
+		for (const label of labels) {
+			if (
+				label.x < left ||
+				label.x > right ||
+				label.y < top ||
+				label.y > bottom
+			) {
+				continue;
+			}
+			context.globalAlpha = label.faded ? 0.18 : 1;
+			context.fillText(label.text, label.x, label.y + label.offset);
+		}
+	}, [x, y, zoom, width, height, lines, dotShapes, labels]);
 	return <canvas ref={canvas} className={clsx(styles.canvas)} />;
 }
 
