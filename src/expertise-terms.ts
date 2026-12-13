@@ -85,7 +85,7 @@ export const expertiseCopy = {
 	linksShown: "Max links per person",
 	minScore: "Min expertise level (% of top)",
 	withLeft: "Show people who left",
-	showPeople: { on: "People shown", off: "People hidden" },
+	showPeople: "Show people",
 	noMatch: "Nothing matches the search and the filters.",
 	legend: {
 		people: "People graph",

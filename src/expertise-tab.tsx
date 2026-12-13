@@ -28,7 +28,6 @@ import { useExpertiseRefresh } from "./queries-expertise.ts";
 import { pageQuery } from "./queries-page.ts";
 import { useSaveSettings } from "./queries-settings.ts";
 import { configurationOf } from "./queries-shapes.ts";
-import { Segment } from "./segment.tsx";
 import { AppShell } from "./shell.tsx";
 import { filterEmptyLabel, navLabel } from "./terms.ts";
 import { TextInput } from "./text-input.tsx";
@@ -169,9 +168,7 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 							id="expertise-clear-filters"
 							icon="funnel-x"
 							label={filterEmptyLabel.clear}
-							onClick={() =>
-								setFilter({ ...defaultFilter, withPeople: filter.withPeople })
-							}
+							onClick={() => setFilter(defaultFilter)}
 						/>
 					) : null}
 					<RefreshButton
@@ -224,26 +221,6 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 								change({ groupBy: id === "team" ? "team" : "none" })
 							}
 						/>
-					) : null}
-					{view === "topics" ? (
-						<span className={clsx(headerControlStyle.group)}>
-							<Segment
-								id="expertise-with-people"
-								label={
-									filter.withPeople
-										? expertiseCopy.showPeople.on
-										: expertiseCopy.showPeople.off
-								}
-								steadyLabels={[
-									expertiseCopy.showPeople.on,
-									expertiseCopy.showPeople.off,
-								]}
-								on={filter.withPeople}
-								onClick={() =>
-									setFilter({ ...filter, withPeople: !filter.withPeople })
-								}
-							/>
-						</span>
 					) : null}
 				</ToolbarHeader>
 				{page === undefined ? (

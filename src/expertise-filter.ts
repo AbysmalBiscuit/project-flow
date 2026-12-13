@@ -61,6 +61,7 @@ export function filterCount(filter: ExpertiseFilter): number {
 		filter.relations.length > 0,
 		filter.teams.length > 0,
 		filter.withLeft,
+		filter.withPeople !== defaultFilter.withPeople,
 		filter.topicCount !== defaultFilter.topicCount,
 		filter.linksPerPerson !== defaultFilter.linksPerPerson,
 		filter.minScore > 0,
