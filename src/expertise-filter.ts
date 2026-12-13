@@ -17,14 +17,17 @@ export const filterRelations = [
 /** The views of the Expertise tab. */
 export const expertiseViews = ["people", "topics", "review"] as const;
 
-/** How the Expertise graphs group people. */
-export const expertiseGroups = ["none", "team"] as const;
+/** How the Expertise graphs group their nodes: people by team, or topics and people by top-level topic. */
+export const expertiseGroups = ["none", "team", "topic"] as const;
 
 /** The Expertise tab as the configuration file keeps it. */
 export type ExpertiseView = Configuration["expertiseView"];
 
 /** The state of the Expertise filter menu and the search bar. A max of `noLimit` shows every item, and `minScore` is a percent of the top score. */
 export type ExpertiseFilter = ExpertiseView["filter"];
+
+/** A grouping of the Expertise graphs. */
+export type ExpertiseGroup = ExpertiseView["groupBy"];
 
 /** The count that means no limit in a max field. */
 export const noLimit = 0;

@@ -4,6 +4,7 @@ import {
 	type Picks,
 	TopicCard,
 } from "./expertise-cards.tsx";
+import type { ExpertiseGroup } from "./expertise-filter.ts";
 import type { GraphNode } from "./expertise-graph.tsx";
 import type { ExpertisePage, ExpertPerson } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
@@ -50,11 +51,65 @@ export function teamTones(
 	return new Map(teams.map((team, index) => [team, index]));
 }
 
+/** The top-level ancestor of `name`, or `name` itself when it has no parent. */
+export function topLevelOf(
+	name: string,
+	parents: ReadonlyMap<string, string | null>,
+): string {
+	const seen = new Set([name]);
+	let top = name;
+	for (
+		let parent = parents.get(name) ?? null;
+		parent !== null && !seen.has(parent);
+		parent = parents.get(parent) ?? null
+	) {
+		seen.add(parent);
+		top = parent;
+	}
+	return top;
+}
+
+/** The top-level topic each person knows best, by the summed score of their topic links under it. */
+export function bestTopLevels(page: ExpertisePage): Map<string, string> {
+	const parents = new Map(
+		page.topics.map((topic) => [topic.name, topic.parent]),
+	);
+	const sums = new Map<string, Map<string, number>>();
+	for (const link of page.topicLinks) {
+		const top = topLevelOf(link.topic, parents);
+		const own = sums.get(link.person) ?? new Map<string, number>();
+		own.set(top, (own.get(top) ?? 0) + link.score);
+		sums.set(link.person, own);
+	}
+	return new Map(
+		[...sums].flatMap(([person, own]) => {
+			const best = [...own].reduce<[string, number] | null>(
+				(found, entry) =>
+					found === null || entry[1] > found[1] ? entry : found,
+				null,
+			);
+			return best === null ? [] : [[person, best[0]]];
+		}),
+	);
+}
+
+/** The groups the layout pulls a person towards: their teams, or the top-level topic they know best. */
+export function personGroups(
+	person: ExpertPerson,
+	groupBy: ExpertiseGroup,
+	bestTopics: ReadonlyMap<string, string>,
+): readonly string[] | undefined {
+	if (groupBy === "team") return person.teams;
+	if (groupBy === "none") return undefined;
+	const best = bestTopics.get(person.id);
+	return best === undefined ? [] : [best];
+}
+
 export function personGraphNode(
 	person: ExpertPerson,
 	largest: number,
 	tones: Map<string, number>,
-	grouped: boolean,
+	groups: readonly string[] | undefined,
 ): GraphNode {
 	return {
 		id: personNode(person.id),
@@ -66,7 +121,7 @@ export function personGraphNode(
 			person.teams[0] === undefined
 				? null
 				: (tones.get(person.teams[0]) ?? null),
-		...(grouped ? { groups: person.teams } : {}),
+		...(groups === undefined ? {} : { groups }),
 	};
 }
 

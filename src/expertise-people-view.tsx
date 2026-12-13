@@ -5,6 +5,7 @@ import { board } from "./board-styles.ts";
 import type { Picks } from "./expertise-cards.tsx";
 import {
 	type ExpertiseFilter,
+	type ExpertiseGroup,
 	filterCount,
 	keepsRelation,
 	keepsTeam,
@@ -21,9 +22,11 @@ import type { ExpertisePage, PersonLink } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import {
+	bestTopLevels,
 	Detail,
 	graphPicks,
 	personGraphNode,
+	personGroups,
 	personNode,
 	pickOne,
 	share,
@@ -104,13 +107,13 @@ export function PeopleView({
 	picked,
 	onPick,
 	filter,
-	grouped,
+	groupBy,
 }: {
 	page: ExpertisePage;
 	picked: Picks;
 	onPick: (picked: Picks) => void;
 	filter: ExpertiseFilter;
-	grouped: boolean;
+	groupBy: ExpertiseGroup;
 }) {
 	const { nodes, links, teams } = useMemo(() => {
 		const linked = new Set(
@@ -166,11 +169,17 @@ export function PeopleView({
 		);
 		const largest = Math.max(0, ...people.map((person) => person.score));
 		const tones = teamTones(page.people);
+		const bestTopics = bestTopLevels(page);
 		const strongest = Math.max(0, ...pairs.map((link) => link.score));
 		const teams = [...tones].map(([name, tone]) => ({ name, tone }));
 		return {
 			nodes: people.map((person) =>
-				personGraphNode(person, largest, tones, grouped),
+				personGraphNode(
+					person,
+					largest,
+					tones,
+					personGroups(person, groupBy, bestTopics),
+				),
 			),
 			teams,
 			links: pairs.map((link): GraphLink => ({
@@ -181,7 +190,7 @@ export function PeopleView({
 				dashed: false,
 			})),
 		};
-	}, [page, filter, grouped]);
+	}, [page, filter, groupBy]);
 	const last = picked.at(-1);
 	if (nodes.length === 0) {
 		return (

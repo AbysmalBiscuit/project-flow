@@ -190,6 +190,29 @@ describe("settings tab views", () => {
 		);
 	});
 
+	test("the Expertise group by topic saves and survives a restart", async () => {
+		await withApp(JSON.stringify({ pinned: [] }), async (base, path) => {
+			const before = (await (
+				await fetch(new URL("/api/settings", base))
+			).json()) as Configuration;
+			const saved = await fetch(new URL("/api/settings", base), {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					...before,
+					expertiseView: { ...before.expertiseView, groupBy: "topic" },
+				}),
+			});
+			expect(saved.status).toBe(200);
+			await withAppFile(path, async (restarted) => {
+				const again = (await (
+					await fetch(new URL("/api/settings", restarted))
+				).json()) as Configuration;
+				expect(again.expertiseView.groupBy).toBe("topic");
+			});
+		});
+	});
+
 	test("an Expertise group the tab does not offer names the field and leaves the file", async () => {
 		await withApp(JSON.stringify({ pinned: [] }), async (base) => {
 			const before = (await (

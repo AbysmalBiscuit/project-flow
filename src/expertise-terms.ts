@@ -80,7 +80,7 @@ export const expertiseCopy = {
 	relations: "Relations",
 	teams: "Teams",
 	groupBy: "Group by",
-	group: { none: "None", team: "Team" },
+	group: { none: "None", team: "Team", topic: "Topic" },
 	topicsShown: "Max topics shown",
 	linksShown: "Max links per person",
 	minScore: "Min expertise level (% of top)",

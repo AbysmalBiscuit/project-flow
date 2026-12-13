@@ -8,6 +8,7 @@ import { Dropdown } from "./dropdown.tsx";
 import type { Picks } from "./expertise-cards.tsx";
 import {
 	defaultFilter,
+	expertiseGroups,
 	type ExpertiseView,
 	expertiseViewDefaults,
 	expertiseViews,
@@ -213,12 +214,15 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 							style={headerControlStyle.control}
 							steadyWidth
 							value={groupBy}
-							choices={(["none", "team"] as const).map((id) => ({
+							choices={expertiseGroups.map((id) => ({
 								id,
 								label: `${expertiseCopy.groupBy} ${expertiseCopy.group[id]}`,
 							}))}
 							onChange={(id) =>
-								change({ groupBy: id === "team" ? "team" : "none" })
+								change({
+									groupBy:
+										expertiseGroups.find((group) => group === id) ?? "none",
+								})
 							}
 						/>
 					) : null}
@@ -234,7 +238,7 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 									page={page}
 									picked={picked}
 									onPick={setPicked}
-									grouped={groupBy === "team"}
+									groupBy={groupBy}
 									filter={filter}
 								/>
 							</div>
@@ -244,7 +248,7 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 									page={page}
 									picked={picked}
 									onPick={setPicked}
-									grouped={groupBy === "team"}
+									groupBy={groupBy}
 									filter={filter}
 								/>
 							</div>

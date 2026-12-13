@@ -4,6 +4,7 @@ import { board } from "./board-styles.ts";
 import type { Picks } from "./expertise-cards.tsx";
 import {
 	type ExpertiseFilter,
+	type ExpertiseGroup,
 	filterCount,
 	keepsRelation,
 	keepsTeam,
@@ -21,14 +22,17 @@ import type { ExpertisePage, ExpertTopic } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import {
+	bestTopLevels,
 	Detail,
 	graphPicks,
 	personGraphNode,
+	personGroups,
 	personNode,
 	pickOne,
 	share,
 	teamTones,
 	topicNode,
+	topLevelOf,
 	withLeftOff,
 } from "./expertise-view-common.tsx";
 import { clsx } from "./ui.ts";
@@ -112,37 +116,19 @@ function shownAncestor(
 	return null;
 }
 
-/** The top-level ancestor of `name`, or `name` itself when it has no parent. */
-function topLevelOf(
-	name: string,
-	parents: ReadonlyMap<string, string | null>,
-): string {
-	const seen = new Set([name]);
-	let top = name;
-	for (
-		let parent = parents.get(name) ?? null;
-		parent !== null && !seen.has(parent);
-		parent = parents.get(parent) ?? null
-	) {
-		seen.add(parent);
-		top = parent;
-	}
-	return top;
-}
-
 /** Who knows what: topics under their parents, and each person on the topics they know. */
 export function TopicsView({
 	page,
 	picked,
 	onPick,
 	filter,
-	grouped,
+	groupBy,
 }: {
 	page: ExpertisePage;
 	picked: Picks;
 	onPick: (picked: Picks) => void;
 	filter: ExpertiseFilter;
-	grouped: boolean;
+	groupBy: ExpertiseGroup;
 }) {
 	const { nodes, links } = useMemo(() => {
 		const { root, withPeople } = filter;
@@ -232,13 +218,16 @@ export function TopicsView({
 		const largestPerson = Math.max(0, ...people.map((person) => person.score));
 		const strongest = Math.max(0, ...knowing.map((link) => link.score));
 		const tones = teamTones(page.people);
+		const bestTopics = bestTopLevels(page);
 		const topicNodes = topics.map((topic): GraphNode => ({
 			id: topicNode(topic.name),
 			label: topic.name,
 			meta: null,
 			kind: "topic",
 			size: share(topic.score, largestTopic),
-			...(grouped ? { groups: [topLevelOf(topic.name, parents)] } : {}),
+			...(groupBy === "topic"
+				? { groups: [topLevelOf(topic.name, parents)] }
+				: {}),
 			tone: null,
 		}));
 		const parentLinks = topics.flatMap((topic): GraphLink[] => {
@@ -266,12 +255,17 @@ export function TopicsView({
 			nodes: [
 				...topicNodes,
 				...people.map((person) =>
-					personGraphNode(person, largestPerson, tones, grouped),
+					personGraphNode(
+						person,
+						largestPerson,
+						tones,
+						personGroups(person, groupBy, bestTopics),
+					),
 				),
 			],
 			links: [...parentLinks, ...knowLinks],
 		};
-	}, [page, filter, grouped]);
+	}, [page, filter, groupBy]);
 	const last = picked.at(-1);
 	if (nodes.length === 0) {
 		return (
