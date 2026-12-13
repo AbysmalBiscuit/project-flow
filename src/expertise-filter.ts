@@ -17,8 +17,8 @@ export const filterRelations = [
 /** The views of the Expertise tab. */
 export const expertiseViews = ["people", "topics", "review"] as const;
 
-/** How the Expertise graphs group people. */
-export const expertiseGroups = ["none", "team"] as const;
+/** How the Expertise graphs group their nodes: people by team, or topics and people by top-level topic. */
+export const expertiseGroups = ["none", "team", "topic"] as const;
 
 /** The Expertise tab as the configuration file keeps it. */
 export type ExpertiseView = Configuration["expertiseView"];
@@ -26,12 +26,15 @@ export type ExpertiseView = Configuration["expertiseView"];
 /** The state of the Expertise filter menu and the search bar. A max of `noLimit` shows every item, and `minScore` is a percent of the top score. */
 export type ExpertiseFilter = ExpertiseView["filter"];
 
-/** The count that means no limit in a max field. */
-export const noLimit = -1;
+/** A grouping of the Expertise graphs. */
+export type ExpertiseGroup = ExpertiseView["groupBy"];
 
-/** The first `limit` items, or every item when `limit` is negative. */
+/** The count that means no limit in a max field. */
+export const noLimit = 0;
+
+/** The first `limit` items, or every item when `limit` is `noLimit`. */
 export function upTo<Item>(items: readonly Item[], limit: number): Item[] {
-	return limit < 0 ? [...items] : items.slice(0, limit);
+	return limit === noLimit ? [...items] : items.slice(0, limit);
 }
 
 /** The filter state of a fresh Expertise tab. */
@@ -61,6 +64,7 @@ export function filterCount(filter: ExpertiseFilter): number {
 		filter.relations.length > 0,
 		filter.teams.length > 0,
 		filter.withLeft,
+		filter.withPeople !== defaultFilter.withPeople,
 		filter.topicCount !== defaultFilter.topicCount,
 		filter.linksPerPerson !== defaultFilter.linksPerPerson,
 		filter.minScore > 0,

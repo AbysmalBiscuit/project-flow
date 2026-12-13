@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { board } from "./board-styles.ts";
 import { Button } from "./button.tsx";
 import { Dropdown } from "./dropdown.tsx";
+import type { Picks } from "./expertise-cards.tsx";
 import {
 	defaultFilter,
+	expertiseGroups,
 	type ExpertiseView,
 	expertiseViewDefaults,
 	expertiseViews,
@@ -14,10 +16,11 @@ import {
 } from "./expertise-filter.ts";
 import { ExpertiseFilterMenu } from "./expertise-filters.tsx";
 import type { ExpertisePage } from "./expertise-page.ts";
+import { PeopleView } from "./expertise-people-view.tsx";
 import { ReviewView } from "./expertise-review.tsx";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
-import { PeopleView, type Picks, TopicsView } from "./expertise-views.tsx";
+import { TopicsView } from "./expertise-topics-view.tsx";
 import { PageLoading } from "./loading.tsx";
 import { ToolbarHeader, ViewSegments } from "./page-toolbar.tsx";
 import { RefreshButton } from "./poll-freshness.tsx";
@@ -26,7 +29,6 @@ import { useExpertiseRefresh } from "./queries-expertise.ts";
 import { pageQuery } from "./queries-page.ts";
 import { useSaveSettings } from "./queries-settings.ts";
 import { configurationOf } from "./queries-shapes.ts";
-import { Segment } from "./segment.tsx";
 import { AppShell } from "./shell.tsx";
 import { filterEmptyLabel, navLabel } from "./terms.ts";
 import { TextInput } from "./text-input.tsx";
@@ -167,9 +169,7 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 							id="expertise-clear-filters"
 							icon="funnel-x"
 							label={filterEmptyLabel.clear}
-							onClick={() =>
-								setFilter({ ...defaultFilter, withPeople: filter.withPeople })
-							}
+							onClick={() => setFilter(defaultFilter)}
 						/>
 					) : null}
 					<RefreshButton
@@ -214,34 +214,17 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 							style={headerControlStyle.control}
 							steadyWidth
 							value={groupBy}
-							choices={(["none", "team"] as const).map((id) => ({
+							choices={expertiseGroups.map((id) => ({
 								id,
 								label: `${expertiseCopy.groupBy} ${expertiseCopy.group[id]}`,
 							}))}
 							onChange={(id) =>
-								change({ groupBy: id === "team" ? "team" : "none" })
+								change({
+									groupBy:
+										expertiseGroups.find((group) => group === id) ?? "none",
+								})
 							}
 						/>
-					) : null}
-					{view === "topics" ? (
-						<span className={clsx(headerControlStyle.group)}>
-							<Segment
-								id="expertise-with-people"
-								label={
-									filter.withPeople
-										? expertiseCopy.showPeople.on
-										: expertiseCopy.showPeople.off
-								}
-								steadyLabels={[
-									expertiseCopy.showPeople.on,
-									expertiseCopy.showPeople.off,
-								]}
-								on={filter.withPeople}
-								onClick={() =>
-									setFilter({ ...filter, withPeople: !filter.withPeople })
-								}
-							/>
-						</span>
 					) : null}
 				</ToolbarHeader>
 				{page === undefined ? (
@@ -255,7 +238,7 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 									page={page}
 									picked={picked}
 									onPick={setPicked}
-									grouped={groupBy === "team"}
+									groupBy={groupBy}
 									filter={filter}
 								/>
 							</div>
@@ -265,7 +248,7 @@ function ExpertiseBody({ saved }: { saved: ExpertiseView }) {
 									page={page}
 									picked={picked}
 									onPick={setPicked}
-									grouped={groupBy === "team"}
+									groupBy={groupBy}
 									filter={filter}
 								/>
 							</div>

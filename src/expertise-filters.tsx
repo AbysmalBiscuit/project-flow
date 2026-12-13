@@ -81,6 +81,18 @@ export function ExpertiseFilterMenu({
 									}
 								/>
 							</div>
+							<label className={clsx(board.menuRow)}>
+								<span>{expertiseCopy.showPeople}</span>
+								<input
+									id="expertise-with-people"
+									type="checkbox"
+									className={clsx(board.check)}
+									checked={filter.withPeople}
+									onChange={(event) =>
+										onChange({ ...filter, withPeople: event.target.checked })
+									}
+								/>
+							</label>
 							<label
 								className={clsx(board.menuRow)}
 								htmlFor="expertise-topic-count"
