@@ -27,11 +27,11 @@ export type ExpertiseView = Configuration["expertiseView"];
 export type ExpertiseFilter = ExpertiseView["filter"];
 
 /** The count that means no limit in a max field. */
-export const noLimit = -1;
+export const noLimit = 0;
 
-/** The first `limit` items, or every item when `limit` is negative. */
+/** The first `limit` items, or every item when `limit` is `noLimit`. */
 export function upTo<Item>(items: readonly Item[], limit: number): Item[] {
-	return limit < 0 ? [...items] : items.slice(0, limit);
+	return limit === noLimit ? [...items] : items.slice(0, limit);
 }
 
 /** The filter state of a fresh Expertise tab. */

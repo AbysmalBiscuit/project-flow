@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { board } from "./board-styles.ts";
 import { Button } from "./button.tsx";
 import { Dropdown } from "./dropdown.tsx";
+import type { Picks } from "./expertise-cards.tsx";
 import {
 	defaultFilter,
 	type ExpertiseView,
@@ -14,10 +15,11 @@ import {
 } from "./expertise-filter.ts";
 import { ExpertiseFilterMenu } from "./expertise-filters.tsx";
 import type { ExpertisePage } from "./expertise-page.ts";
+import { PeopleView } from "./expertise-people-view.tsx";
 import { ReviewView } from "./expertise-review.tsx";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
-import { PeopleView, type Picks, TopicsView } from "./expertise-views.tsx";
+import { TopicsView } from "./expertise-topics-view.tsx";
 import { PageLoading } from "./loading.tsx";
 import { ToolbarHeader, ViewSegments } from "./page-toolbar.tsx";
 import { RefreshButton } from "./poll-freshness.tsx";

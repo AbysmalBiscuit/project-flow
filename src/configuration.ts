@@ -135,6 +135,12 @@ const factoriesView = z.strictObject({
 });
 
 /** The Expertise tab as the reader left it: the view, the group, the search and the filters. */
+/** A max field of the Expertise filter. A negative count loads as `noLimit`, so a file that holds -1 for no limit stays valid. */
+const maxCount = z
+	.number()
+	.int()
+	.transform((count) => Math.max(count, noLimit));
+
 const expertiseView = z.strictObject({
 	view: z.enum(expertiseViews).default(expertiseViewDefaults.view),
 	groupBy: z.enum(expertiseGroups).default(expertiseViewDefaults.groupBy),
@@ -146,16 +152,8 @@ const expertiseView = z.strictObject({
 			teams: z.array(z.string()).default([]),
 			withPeople: z.boolean().default(defaultFilter.withPeople),
 			withLeft: z.boolean().default(defaultFilter.withLeft),
-			topicCount: z
-				.number()
-				.int()
-				.min(noLimit)
-				.default(defaultFilter.topicCount),
-			linksPerPerson: z
-				.number()
-				.int()
-				.min(noLimit)
-				.default(defaultFilter.linksPerPerson),
+			topicCount: maxCount.default(defaultFilter.topicCount),
+			linksPerPerson: maxCount.default(defaultFilter.linksPerPerson),
 			minScore: z
 				.number()
 				.int()

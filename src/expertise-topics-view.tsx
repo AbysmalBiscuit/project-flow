@@ -1,13 +1,7 @@
-import * as stylex from "@stylexjs/stylex";
 import { useMemo } from "react";
 
 import { board } from "./board-styles.ts";
-import {
-	PersonCard,
-	type Picked,
-	type Picks,
-	TopicCard,
-} from "./expertise-cards.tsx";
+import type { Picks } from "./expertise-cards.tsx";
 import {
 	type ExpertiseFilter,
 	filterCount,
@@ -23,171 +17,24 @@ import {
 	type GraphNode,
 	LegendSample,
 } from "./expertise-graph.tsx";
-import type {
-	ExpertisePage,
-	ExpertPerson,
-	ExpertTopic,
-	PersonLink,
-} from "./expertise-page.ts";
+import type { ExpertisePage, ExpertTopic } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
+import {
+	Detail,
+	graphPicks,
+	personGraphNode,
+	personNode,
+	pickOne,
+	share,
+	teamTones,
+	topicNode,
+	withLeftOff,
+} from "./expertise-view-common.tsx";
 import { clsx } from "./ui.ts";
-
-export type { Picked, Picks };
-
-/** True for a person who is still at the company. */
-function withLeftOff(page: ExpertisePage, personId: string): boolean {
-	return page.people.find((person) => person.id === personId)?.left !== true;
-}
 
 /** The people that the topic graph draws for each topic. */
 const peoplePerTopic = 3;
-
-const personNode = (id: string) => `person:${id}`;
-const topicNode = (name: string) => `topic:${name}`;
-
-function pickOf(node: string): NonNullable<Picked> {
-	const [kind, ...rest] = node.split(":");
-	const id = rest.join(":");
-	return kind === "topic" ? { kind, id } : { kind: "person", id };
-}
-
-const nodeOf = (pick: NonNullable<Picked>) =>
-	pick.kind === "person" ? personNode(pick.id) : topicNode(pick.id);
-
-/** The props that tie a graph to the picks of the page. */
-function graphPicks(picked: Picks, onPick: (picked: Picks) => void) {
-	return {
-		picked: picked.map(nodeOf),
-		onPick: (nodes: readonly string[]) => onPick(nodes.map(pickOf)),
-	};
-}
-
-/** A card link picks only the node it names. */
-const pickOne =
-	(onPick: (picked: Picks) => void) =>
-	(pick: Picked): void =>
-		onPick(pick === null ? [] : [pick]);
-
-const share = (value: number, largest: number) =>
-	largest <= 0 ? 0 : Math.min(1, value / largest);
-
-/** The index of each team, in name order, so a team keeps its colour between the views. */
-function teamTones(people: readonly ExpertPerson[]): Map<string, number> {
-	const teams = [...new Set(people.flatMap((person) => person.teams))].sort();
-	return new Map(teams.map((team, index) => [team, index]));
-}
-
-function personGraphNode(
-	person: ExpertPerson,
-	largest: number,
-	tones: Map<string, number>,
-	grouped: boolean,
-): GraphNode {
-	return {
-		id: personNode(person.id),
-		label: person.name,
-		meta: person.teams.length === 0 ? null : person.teams.join(", "),
-		kind: "person",
-		size: share(person.score, largest),
-		tone:
-			person.teams[0] === undefined
-				? null
-				: (tones.get(person.teams[0]) ?? null),
-		...(grouped ? { groups: person.teams } : {}),
-	};
-}
-
-function Detail({
-	page,
-	picked,
-	onPick,
-}: {
-	page: ExpertisePage;
-	picked: NonNullable<Picked>;
-	onPick: (picked: Picked) => void;
-}) {
-	const topic =
-		picked.kind === "topic"
-			? page.topics.find((item) => item.name === picked.id)
-			: undefined;
-	return (
-		<div className={clsx(styles.detail)}>
-			{picked.kind === "person" ? (
-				<PersonCard page={page} personId={picked.id} onPick={onPick} />
-			) : topic === undefined ? null : (
-				<TopicCard page={page} topic={topic} onPick={onPick} />
-			)}
-		</div>
-	);
-}
-
-/** The strongest `perPerson` links of each person, among the links of shown people. */
-function strongestLinks(
-	links: readonly PersonLink[],
-	shown: ReadonlySet<string>,
-	perPerson: number,
-): PersonLink[] {
-	const kept = new Set<PersonLink>();
-	const counts = new Map<string, number>();
-	const ranked = links
-		.filter((link) => shown.has(link.first) && shown.has(link.second))
-		.toSorted((left, right) => right.score - left.score);
-	for (const link of ranked) {
-		for (const person of [link.first, link.second]) {
-			const count = counts.get(person) ?? 0;
-			if (perPerson < 0 || count < perPerson) {
-				kept.add(link);
-			}
-		}
-		if (kept.has(link)) {
-			counts.set(link.first, (counts.get(link.first) ?? 0) + 1);
-			counts.set(link.second, (counts.get(link.second) ?? 0) + 1);
-		}
-	}
-	return [...kept];
-}
-
-const legendStyles = stylex.create({
-	wrap: { flexWrap: "wrap" },
-});
-
-function PeopleLegend({ teams }: { teams: { name: string; tone: number }[] }) {
-	const { legend } = expertiseCopy;
-	return (
-		<>
-			<ul className={clsx(board.legendRow)}>
-				<li className={clsx(board.legendItem)}>
-					<LegendSample shape="person" />
-					{legend.person}
-				</li>
-			</ul>
-			{teams.length === 0 ? null : (
-				<>
-					<p className={clsx(board.legendNote)}>{legend.team}</p>
-					<ul {...stylex.props(board.legendRow, legendStyles.wrap)}>
-						{teams.map((team) => (
-							<li key={team.name} className={clsx(board.legendItem)}>
-								<LegendSample shape="person" tone={team.tone} />
-								{team.name}
-							</li>
-						))}
-					</ul>
-				</>
-			)}
-			<p className={clsx(board.legendNote, board.legendEdge)}>
-				<LegendSample shape="person" />
-				<LegendSample shape="personLarge" />
-				{legend.score}
-			</p>
-			<p className={clsx(board.legendNote, board.legendEdge)}>
-				<LegendSample shape="line" />
-				<LegendSample shape="lineThick" />
-				{legend.interact}
-			</p>
-		</>
-	);
-}
 
 function TopicsLegend({ withPeople }: { withPeople: boolean }) {
 	const { legend } = expertiseCopy;
@@ -222,117 +69,6 @@ function TopicsLegend({ withPeople }: { withPeople: boolean }) {
 				</p>
 			) : null}
 		</>
-	);
-}
-
-/** Who works with whom: one node for each person, and the strongest interaction links of each person. */
-export function PeopleView({
-	page,
-	picked,
-	onPick,
-	filter,
-	grouped,
-}: {
-	page: ExpertisePage;
-	picked: Picks;
-	onPick: (picked: Picks) => void;
-	filter: ExpertiseFilter;
-	grouped: boolean;
-}) {
-	const { nodes, links, teams } = useMemo(() => {
-		const linked = new Set(
-			page.personLinks.flatMap((link) => [link.first, link.second]),
-		);
-		const hits = searchMatches(page, filter.search);
-		const topPerson = Math.max(
-			0,
-			...page.people
-				.filter((person) => filter.withLeft || !person.left)
-				.map((person) => person.score),
-		);
-		const candidates = page.people.filter(
-			(person) =>
-				(filter.withLeft || !person.left) &&
-				(person.score > 0 || linked.has(person.id)) &&
-				reachesMinScore(person.score, topPerson, filter.minScore),
-		);
-		const related =
-			filter.relations.length === 0
-				? null
-				: new Set(
-						page.topicLinks
-							.filter((link) => keepsRelation(link, filter.relations))
-							.map((link) => link.person),
-					);
-		const shown = new Set(
-			candidates
-				.filter(
-					(person) =>
-						keepsTeam(person, filter.teams) &&
-						(related === null || related.has(person.id)),
-				)
-				.map((person) => person.id),
-		);
-		const matchingPairs = strongestLinks(
-			page.personLinks,
-			shown,
-			filter.linksPerPerson,
-		);
-		const pairs =
-			hits === null
-				? matchingPairs
-				: matchingPairs.filter(
-						(link) =>
-							hits.people.has(link.first) || hits.people.has(link.second),
-					);
-		const ends = new Set(pairs.flatMap((link) => [link.first, link.second]));
-		const people = candidates.filter(
-			(person) =>
-				shown.has(person.id) &&
-				(hits === null || hits.people.has(person.id) || ends.has(person.id)),
-		);
-		const largest = Math.max(0, ...people.map((person) => person.score));
-		const tones = teamTones(page.people);
-		const strongest = Math.max(0, ...pairs.map((link) => link.score));
-		const teams = [...tones].map(([name, tone]) => ({ name, tone }));
-		return {
-			nodes: people.map((person) =>
-				personGraphNode(person, largest, tones, grouped),
-			),
-			teams,
-			links: pairs.map((link): GraphLink => ({
-				id: `${link.first}-${link.second}`,
-				source: personNode(link.first),
-				target: personNode(link.second),
-				weight: share(link.score, strongest),
-				dashed: false,
-			})),
-		};
-	}, [page, filter, grouped]);
-	const last = picked.at(-1);
-	if (nodes.length === 0) {
-		return (
-			<p className={clsx(styles.note)}>
-				{filter.search.trim() === "" && filterCount(filter) === 0
-					? expertiseCopy.noPeople
-					: expertiseCopy.noMatch}
-			</p>
-		);
-	}
-	return (
-		<div className={clsx(styles.split, last === undefined && styles.splitSolo)}>
-			<ExpertiseGraph
-				id="expertise-people"
-				nodes={nodes}
-				links={links}
-				{...graphPicks(picked, onPick)}
-				label={expertiseCopy.views.people}
-				legend={<PeopleLegend teams={teams} />}
-			/>
-			{last === undefined ? null : (
-				<Detail page={page} picked={last} onPick={pickOne(onPick)} />
-			)}
-		</div>
 	);
 }
 
@@ -439,7 +175,7 @@ export function TopicsView({
 			(topic) => topic.score > 0 && inScope(topic.name) && reachesTopic(topic),
 		);
 		const topics = [
-			...(filter.topicCount === 0 ? [] : heads.filter(reachesTopic)),
+			...heads.filter(reachesTopic),
 			...upTo(
 				candidates
 					.filter((topic) => !heads.includes(topic))
