@@ -22,6 +22,7 @@ import {
 	unrecorded,
 } from "./support/github.ts";
 import {
+	type ChangeEvent,
 	openEventStream,
 	type OverviewBody,
 	overviewOf,
@@ -94,7 +95,8 @@ test("a refresh during a poll longer than 10 seconds answers before that poll en
 		const running = await readOverview(base);
 		expect(running.polling).toBe(true);
 		expect(running.fetchedAt).toBe(before.fetchedAt);
-		const events = stream.events[Symbol.asyncIterator]();
+		const events: AsyncIterator<ChangeEvent, undefined> =
+			stream.events[Symbol.asyncIterator]();
 		expect((await events.next()).value?.event).toBe("boot");
 		const runningEvent = await events.next();
 		expect(runningEvent.done).toBe(false);
@@ -195,7 +197,8 @@ test("a reply during a held refresh keeps the running poll", async () => {
 		while (releasePoll === null) {
 			await Bun.sleep(20);
 		}
-		const events = stream.events[Symbol.asyncIterator]();
+		const events: AsyncIterator<ChangeEvent, undefined> =
+			stream.events[Symbol.asyncIterator]();
 		expect((await events.next()).value?.event).toBe("boot");
 		const started = await events.next();
 		expect(started.done).toBe(false);
@@ -389,7 +392,8 @@ test("a refresh joining a poll held on the list gate publishes polling", async (
 				expect(listReads).toBe(0);
 				const stream = openEventStream(base);
 				await stream.ready;
-				const events = stream.events[Symbol.asyncIterator]();
+				const events: AsyncIterator<ChangeEvent, undefined> =
+					stream.events[Symbol.asyncIterator]();
 				const refresh = await fetch(new URL("/api/refresh", base), {
 					method: "POST",
 				});

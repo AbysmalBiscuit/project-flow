@@ -72,7 +72,7 @@ export function CommentMarkdown({ html }: { html: string }) {
 		<div
 			className={clsx(commentBody.body)}
 			data-comment-body=""
-			// biome-ignore lint/security/noDangerouslySetInnerHtml: comment HTML is rendered and sanitized on the server
+			// eslint-disable-next-line react/no-danger -- comment HTML is rendered and sanitized on the server
 			dangerouslySetInnerHTML={{ __html: styled(html) }}
 		/>
 	);

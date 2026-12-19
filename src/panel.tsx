@@ -261,7 +261,9 @@ export function TicketPanel({
 		stage.append(node);
 		setCover(node);
 		return () => {
+			// eslint-disable-next-line react-hooks/exhaustive-deps -- the cleanup needs the node of that time
 			const aside = root.current;
+			// eslint-disable-next-line react-hooks/exhaustive-deps -- the cleanup needs the node of that time
 			const place = host.current;
 			if (
 				aside !== null &&

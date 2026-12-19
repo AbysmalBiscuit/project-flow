@@ -11,11 +11,11 @@ repos:
         language: system
         types: [text]
         stages: [pre-commit]
-      - id: biome
-        name: biome lint
-        entry: bun run --bun biome lint --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true
+      - id: lint
+        name: bun lint
+        entry: bun lint --no-script --max-warnings 0 --no-error-on-unmatched-pattern
         language: system
-        types_or: [ts, tsx, javascript, jsx, json, css]
+        types_or: [ts, tsx, javascript, jsx]
         stages: [pre-commit]
       - id: typecheck
         name: typecheck

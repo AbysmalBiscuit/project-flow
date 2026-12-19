@@ -19,7 +19,10 @@ export function staleReads(answered: () => void) {
 		reading.add(key);
 		void (async () => {
 			const response = await read();
-			const next = { status: response.status, body: await response.json() };
+			const next: Stored = {
+				status: response.status,
+				body: await response.json(),
+			};
 			const first = !stored.has(key);
 			stored.set(key, next);
 			if (first) {

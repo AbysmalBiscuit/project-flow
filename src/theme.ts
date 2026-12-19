@@ -61,7 +61,8 @@ export function watchPageTheme(
 ): () => void {
 	const element = document.documentElement;
 	const onTheme = (event: Event) => {
-		const theme = event instanceof CustomEvent ? event.detail : undefined;
+		const theme: unknown =
+			event instanceof CustomEvent ? event.detail : undefined;
 		onChange(theme === "dark" ? "dark" : "light");
 	};
 	element.addEventListener("project-flow-theme", onTheme);

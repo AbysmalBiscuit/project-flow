@@ -182,6 +182,7 @@ export function FloatPanel({
 		/>
 	);
 	return (
+		// eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover and focus only show the panel, and its buttons do the actions
 		<section
 			id={id}
 			aria-label={label}

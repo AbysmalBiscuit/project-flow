@@ -40,7 +40,7 @@ function launch(args: string[]) {
 	child.stderr.on("data", (chunk) => {
 		stderr += chunk;
 	});
-	const exited = once(child, "exit").then(([code]) => code);
+	const exited = once(child, "exit").then(([code]) => code as number | null);
 	return {
 		exited,
 		output: () => ({ stdout, stderr }),

@@ -21,7 +21,7 @@ import {
 	supersedeBody,
 	synthesisBody,
 } from "./memories-page.ts";
-import type { FactoryReader } from "./ports.ts";
+import type { FactoryReader, StartedJob } from "./ports.ts";
 import { routeTable } from "./route-table.ts";
 
 export type MemoriesRouteOptions = {
@@ -40,9 +40,7 @@ export type MemoriesRouteOptions = {
 	>;
 };
 
-function startedResponse(
-	started: string | "not served" | { refused: string } | null,
-): Response {
+function startedResponse(started: StartedJob): Response {
 	if (started === null) {
 		return Response.json(
 			{ error: "the factory did not answer" },
@@ -55,10 +53,10 @@ function startedResponse(
 			{ status: 404 },
 		);
 	}
-	if (typeof started === "object") {
+	if ("refused" in started) {
 		return Response.json({ error: started.refused }, { status: 422 });
 	}
-	return Response.json({ id: started }, { status: 202 });
+	return Response.json({ id: started.id }, { status: 202 });
 }
 
 /** The routes of the Memories tab: the memories of each repo, and the history, votes and corrections of one memory. */
@@ -118,8 +116,12 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 				const { owner, name } = request.params;
 				const repo = `${owner}/${name}`;
 				const started = await options.factories.startReview(repo);
-				if (typeof started === "string") {
-					latestReview.set(repo, started);
+				if (
+					typeof started === "object" &&
+					started !== null &&
+					"id" in started
+				) {
+					latestReview.set(repo, started.id);
 				}
 				return startedResponse(started);
 			},

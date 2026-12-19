@@ -189,6 +189,10 @@ export type Tracker = {
 	) => Promise<Required<Pick<Ticket, "status" | "labels">>>;
 };
 
+/** A started memory job: its id, the reason of a refusal, "not served" on a 404 that names no reason, or null when the factory did not answer. */
+export type StartedJob =
+	{ id: string } | "not served" | { refused: string } | null;
+
 /** Reads the factories that this launch lists. */
 export type FactoryReader = {
 	/** Check each factory again. */
@@ -277,14 +281,12 @@ export type FactoryReader = {
 		params: URLSearchParams,
 	) => Promise<HistoryAnswer<MemoryListing>>;
 	/** `POST /repos/{owner}/{name}/memories/reviews` with the duplicate check only, on the factory whose row gives the newest run of the repo its status: the id of the job. */
-	startReview: (
-		repo: string,
-	) => Promise<string | "not served" | { refused: string } | null>;
+	startReview: (repo: string) => Promise<StartedJob>;
 	/** `POST /repos/{owner}/{name}/memories/reviews` with `merge`, on the factory whose row gives the newest run of the repo its status: the id of the synthesis job. */
 	startSynthesis: (
 		repo: string,
 		memories: readonly string[],
-	) => Promise<string | "not served" | { refused: string } | null>;
+	) => Promise<StartedJob>;
 	/** `GET /repos/{owner}/{name}/memories/reviews/{id}` of the factory whose row gives the newest run of the repo its status. */
 	review: (
 		repo: string,

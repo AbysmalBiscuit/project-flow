@@ -165,7 +165,11 @@ function frameForce(frames: readonly CardDatum[][], levels: readonly Item[][]) {
 }
 
 function settle(levels: readonly Item[][]): void {
-	for (let pass = 0; pass < 2000 && separate(levels, 1); pass += 1) {}
+	for (let pass = 0; pass < 2000; pass += 1) {
+		if (!separate(levels, 1)) {
+			return;
+		}
+	}
 }
 
 /**

@@ -27,7 +27,7 @@ async function statusRows(
 		typeof payload === "object" && payload !== null && "statuses" in payload
 			? payload.statuses
 			: null;
-	return Array.isArray(statuses) ? statuses : [];
+	return Array.isArray(statuses) ? (statuses as unknown[]) : [];
 }
 
 /**

@@ -1,4 +1,4 @@
-import { MarkerType, type Position } from "@xyflow/react";
+import { MarkerType, Position } from "@xyflow/react";
 
 export type GraphRoute = {
 	sourceX: number;
@@ -66,25 +66,32 @@ const channelGap = 18;
 function sameAxis(route: GraphRoute): boolean {
 	return (
 		route.sourcePosition === route.targetPosition ||
-		(route.sourcePosition === "left" && route.targetPosition === "right") ||
-		(route.sourcePosition === "right" && route.targetPosition === "left") ||
-		(route.sourcePosition === "top" && route.targetPosition === "bottom") ||
-		(route.sourcePosition === "bottom" && route.targetPosition === "top")
+		(route.sourcePosition === Position.Left &&
+			route.targetPosition === Position.Right) ||
+		(route.sourcePosition === Position.Right &&
+			route.targetPosition === Position.Left) ||
+		(route.sourcePosition === Position.Top &&
+			route.targetPosition === Position.Bottom) ||
+		(route.sourcePosition === Position.Bottom &&
+			route.targetPosition === Position.Top)
 	);
 }
 
 function horizontalRoute(route: GraphRoute): boolean {
-	return route.sourcePosition === "left" || route.sourcePosition === "right";
+	return (
+		route.sourcePosition === Position.Left ||
+		route.sourcePosition === Position.Right
+	);
 }
 
 function forward(route: GraphRoute): boolean {
-	if (route.sourcePosition === "right") {
+	if (route.sourcePosition === Position.Right) {
 		return route.targetX >= route.sourceX;
 	}
-	if (route.sourcePosition === "left") {
+	if (route.sourcePosition === Position.Left) {
 		return route.targetX <= route.sourceX;
 	}
-	if (route.sourcePosition === "bottom") {
+	if (route.sourcePosition === Position.Bottom) {
 		return route.targetY >= route.sourceY;
 	}
 	return route.targetY <= route.sourceY;
@@ -243,14 +250,20 @@ function targetEntry(
 	const room = Math.max(side - laneGap, 0);
 	const step = count <= 1 ? 0 : Math.min(laneGap, room / (count - 1));
 	const spread = (index - (count - 1) / 2) * step;
-	if (route.targetPosition === "left" || route.targetPosition === "right") {
+	if (
+		route.targetPosition === Position.Left ||
+		route.targetPosition === Position.Right
+	) {
 		return { x: route.targetX, y: route.targetY + spread };
 	}
 	return { x: route.targetX + spread, y: route.targetY };
 }
 
 function sourceExit(route: GraphRoute, lane: number): { x: number; y: number } {
-	if (route.sourcePosition === "left" || route.sourcePosition === "right") {
+	if (
+		route.sourcePosition === Position.Left ||
+		route.sourcePosition === Position.Right
+	) {
 		return { x: route.sourceX, y: route.sourceY + lane };
 	}
 	return { x: route.sourceX + lane, y: route.sourceY };
@@ -266,11 +279,13 @@ function routePoints(
 ): { x: number; y: number }[] {
 	const horizontal = horizontalRoute(route);
 	const sourceSign =
-		route.sourcePosition === "right" || route.sourcePosition === "bottom"
+		route.sourcePosition === Position.Right ||
+		route.sourcePosition === Position.Bottom
 			? 1
 			: -1;
 	const targetSign =
-		route.targetPosition === "right" || route.targetPosition === "bottom"
+		route.targetPosition === Position.Right ||
+		route.targetPosition === Position.Bottom
 			? 1
 			: -1;
 	const exit = sourceExit(route, lane);

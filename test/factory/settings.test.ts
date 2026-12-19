@@ -137,7 +137,11 @@ describe("factory runs", () => {
 			try {
 				const response = await settingsOf(app.base);
 				expect(response.status).toBe(200);
-				const body = await response.json();
+				const body = (await response.json()) as {
+					parameters: unknown;
+					choices: unknown;
+					options: { sent: unknown };
+				};
 				expect(body.parameters).toEqual([
 					{ name: "max_rounds", value: 3 },
 					{ name: "draft", value: false },

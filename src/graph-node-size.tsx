@@ -120,7 +120,10 @@ function updateNodes(measured: Iterable<Measured>): void {
 		if (update !== null) {
 			updates.set(
 				store,
-				(updates.get(store) ?? new Map()).set(update.id, update),
+				(updates.get(store) ?? new Map<string, NodeUpdate>()).set(
+					update.id,
+					update,
+				),
 			);
 		}
 	}

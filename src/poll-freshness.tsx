@@ -80,6 +80,7 @@ export function RefreshButton({
 			id={id}
 			className={clsx(headerControlStyle.square, control.press, control.focus)}
 			aria-label={overviewControlLabel.refresh}
+			// eslint-disable-next-line jsx-a11y/role-supports-aria-props -- every role supports aria-description
 			aria-description={freshness ?? undefined}
 			aria-busy={refreshing}
 			title={

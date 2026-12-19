@@ -26,7 +26,7 @@ import {
 /** The tickets of each card of an overview, from its project report, by project name. */
 export async function cardTickets(
 	base: string,
-	overview: { projects: readonly { name: string; pending?: true | boolean }[] },
+	overview: { projects: readonly { name: string; pending?: boolean }[] },
 ): Promise<Record<string, ShownTicket[]>> {
 	const read = overview.projects
 		.filter((card) => card.pending !== true)

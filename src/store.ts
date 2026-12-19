@@ -204,7 +204,7 @@ export function sqliteStore(path: string): {
 		}
 	};
 	const history = runHistory(db, path);
-	const saved = savedInsights(db, history.prepares);
+	const saved = savedInsights(db, (sql) => history.prepares(sql));
 	const expertise = expertiseStore(db);
 	db.onInsert = countSnapshotWrite;
 	db.onUpdate = countSnapshotWrite;

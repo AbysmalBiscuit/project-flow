@@ -70,8 +70,7 @@ function parseStoredHeaders(headers: string): [string, string][] {
 		if (!Array.isArray(item) || item.length < 2) {
 			continue;
 		}
-		const name = item[0];
-		const value = item[1];
+		const [name, value] = item as unknown[];
 		if (typeof name === "string" && typeof value === "string") {
 			entries.push([name, value]);
 		}

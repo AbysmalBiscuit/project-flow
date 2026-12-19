@@ -320,6 +320,7 @@ function CorrectionForm({
 				/>
 				<datalist id={listId}>
 					{page.topics.map((item) => (
+						// eslint-disable-next-line jsx-a11y/control-has-associated-label -- the value is the label of a datalist option
 						<option key={item.name} value={item.name} />
 					))}
 				</datalist>

@@ -563,7 +563,6 @@ export async function start(options: StartOptions): Promise<Running> {
 	const runTimer = setInterval(pollRuns, options.runTickMs ?? defaultRunTickMs);
 	runTimer.unref?.();
 	pollRuns();
-	let server: ReturnType<typeof Bun.serve>;
 	const pageResponse = async (request: Request): Promise<Response> => {
 		const bundled = await fetch(new URL("/_page", server.url));
 		const html = paintPage(
@@ -628,7 +627,7 @@ export async function start(options: StartOptions): Promise<Running> {
 			settings: configuration,
 		};
 	};
-	server = Bun.serve({
+	const server: ReturnType<typeof Bun.serve> = Bun.serve({
 		hostname: options.hostname,
 		port: options.port,
 		...(options.idleTimeoutSeconds === undefined

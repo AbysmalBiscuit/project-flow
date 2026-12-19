@@ -20,6 +20,7 @@ import {
 	type MemoryWriteResult,
 	type MergeBody,
 } from "./memories-page.ts";
+import type { StartedJob } from "./ports.ts";
 
 /** The memory reads, the vote and the corrections of a repo, on the factory whose row gives the newest run of the repo its status. */
 export function factoryMemoryReader(deps: {
@@ -96,22 +97,18 @@ export function factoryMemoryReader(deps: {
 		}
 	};
 
-	const startJob = async (
+	const startJob = (
 		repo: string,
 		body: object,
 		refusal: string,
-	): Promise<string | "not served" | { refused: string } | null> => {
-		const started = await write(
+	): Promise<StartedJob> =>
+		write(
 			repo,
 			`${repoPath(repo)}/memories/reviews`,
 			body,
 			refusal,
 			memoryReviewStarted,
 		);
-		return typeof started === "object" && started !== null && "id" in started
-			? started.id
-			: started;
-	};
 
 	const repoPath = (repo: string): string => {
 		const [owner = "", ...names] = repo.split("/");

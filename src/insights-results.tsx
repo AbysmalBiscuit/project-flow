@@ -222,7 +222,7 @@ function BarChart({ rows }: { rows: InsightValue[][] }) {
 				const share = top === 0 ? 0 : (Math.abs(value) / top) * 85;
 				return (
 					<div
-						// biome-ignore lint/suspicious/noArrayIndexKey: result rows have no identity
+						// eslint-disable-next-line react/no-array-index-key -- result rows have no identity
 						key={index}
 						className={clsx(styles.column)}
 						title={`${shown(row[0] ?? null)}: ${shown(row[1] ?? null)}`}
@@ -255,7 +255,7 @@ function ResultTable({
 					<tr>
 						{columns.map((column, index) => (
 							<th
-								// biome-ignore lint/suspicious/noArrayIndexKey: column names may repeat
+								// eslint-disable-next-line react/no-array-index-key -- column names may repeat
 								key={index}
 								className={clsx(styles.th)}
 							>
@@ -266,11 +266,11 @@ function ResultTable({
 				</thead>
 				<tbody>
 					{rows.map((row, rowIndex) => (
-						// biome-ignore lint/suspicious/noArrayIndexKey: result rows have no identity
+						// eslint-disable-next-line react/no-array-index-key -- result rows have no identity
 						<tr key={rowIndex}>
 							{row.map((value, index) => (
 								<td
-									// biome-ignore lint/suspicious/noArrayIndexKey: cells have no identity
+									// eslint-disable-next-line react/no-array-index-key -- cells have no identity
 									key={index}
 									className={clsx(
 										styles.td,

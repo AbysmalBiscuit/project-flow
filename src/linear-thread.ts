@@ -90,7 +90,7 @@ export async function fetchLinearThread(
 	const nodes: NonNullable<
 		z.infer<typeof threadPage>["issue"]
 	>["comments"]["nodes"] = [];
-	let issue: z.infer<typeof threadPage>["issue"] = null;
+	let issue: z.infer<typeof threadPage>["issue"];
 	let after: string | null = null;
 	do {
 		const page: z.infer<typeof threadPage> | null = await linearGraphql(

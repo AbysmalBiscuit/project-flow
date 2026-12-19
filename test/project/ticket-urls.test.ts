@@ -20,8 +20,8 @@ async function report(base: string, name: string): Promise<ProjectReport> {
 }
 
 function urls(report: ProjectReport): Record<string, string | undefined> {
-	return Object.fromEntries(
-		report.tickets.map((ticket) => [ticket.key, ticket.url]),
+	return Object.fromEntries<string | undefined>(
+		report.tickets.map((ticket) => [String(ticket.key), ticket.url] as const),
 	);
 }
 

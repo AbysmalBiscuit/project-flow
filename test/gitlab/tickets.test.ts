@@ -54,11 +54,10 @@ describe("a tracked GitLab repo", () => {
 			expect(project?.error ?? null).toBeNull();
 			expect(project?.tracker).toBe("gitlab");
 			const report = await reportOf(base, gitlabRepo);
-			const states = Object.fromEntries(
-				[...report.tickets, ...report.doneTickets].map((ticket) => [
-					ticket.key,
-					ticket.state,
-				]),
+			const states = Object.fromEntries<unknown>(
+				[...report.tickets, ...report.doneTickets].map(
+					(ticket) => [String(ticket.key), ticket.state] as const,
+				),
 			);
 			expect(states).toEqual({
 				[key(1)]: "backlog",
@@ -81,8 +80,10 @@ describe("a tracked GitLab repo", () => {
 	test("groups its tickets by milestone as workstreams", async () => {
 		await withGitlabRepo({}, async (base) => {
 			const report = await reportOf(base, gitlabRepo);
-			const workstreams = Object.fromEntries(
-				report.tickets.map((ticket) => [ticket.key, ticket.workstream]),
+			const workstreams = Object.fromEntries<unknown>(
+				report.tickets.map(
+					(ticket) => [String(ticket.key), ticket.workstream] as const,
+				),
 			);
 			for (const iid of [1, 2, 3, 4, 5, 6]) {
 				expect(workstreams[key(iid)]).toBe("Workstream A");

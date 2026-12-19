@@ -244,6 +244,7 @@ describe("startup", () => {
 		const fetchImpl: Fetch = async (input, init) => {
 			const url = urlOf(input);
 			if (url === "https://api.github.com/user") {
+				// eslint-disable-next-line typescript/only-throw-error -- the app must survive a thrown value that is not an Error
 				throw "   ";
 			}
 			return recordedFetch(200)(input, init);

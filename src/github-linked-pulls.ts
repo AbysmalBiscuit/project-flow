@@ -171,7 +171,7 @@ async function readChunk(
 		(size) => ({
 			query: pullsByNumberQuery(lists, size),
 			variables: Object.fromEntries(
-				chunk.flatMap((target, at) => [
+				chunk.flatMap((target, at): [string, string | number][] => [
 					[`owner${at}`, target.owner],
 					[`name${at}`, target.name],
 					[`number${at}`, target.number],
