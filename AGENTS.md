@@ -10,7 +10,7 @@ The checks are `bun run typecheck`, `bun run test` and `bun run lint`. `bun run 
 
 `bun run build` compiles the app into `dist/project-flow`, and the `start` task serves that executable. The executable has no source tree. `scripts/build.ts` replaces each module that reads the source tree with the values it computes, so a new module that reads a repo file at run time needs an entry there.
 
-The pre-push hook runs only the tests that the change affects. The copy of `scripts/affected-tests.ts` on `origin/main` selects them and prints the reason for each choice. A change to shared test setup, the lockfile, the package files or the hook scripts runs the full suite. Set `PROJECT_FLOW_FULL_SUITE=1` to force the full suite. `bun run test`, the `check` task and CI always run the full suite. `scripts/test-slot.sh` runs a suite in four workers in random order. Pass `--seed=N` to run an order again.
+The pre-push hook runs only the tests that the change affects. The copy of `scripts/affected-tests.ts` on `origin/main` selects them and prints the reason for each choice. A change to shared test setup, the lockfile, the package files or the hook scripts runs the full suite. Set `PROJECT_FLOW_FULL_SUITE=1` to force the full suite. `bun run test`, the `check` task and CI always run the full suite. `scripts/test-slot.sh` runs a suite in four workers in random order. The test files of one worker share their modules and globals, so a test file restores each global that it changes. Pass `--seed=N` to run an order again.
 
 ## Coding standards
 
