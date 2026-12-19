@@ -106,11 +106,10 @@ describe("a tracked Forgejo repo", () => {
 			linearWithCodeberg([], {}, []),
 			env,
 			async (base) => {
-				const workstreams = Object.fromEntries(
-					(await report(base)).tickets.map(({ key, workstream }) => [
-						key,
-						workstream,
-					]),
+				const workstreams = Object.fromEntries<unknown>(
+					(await report(base)).tickets.map(
+						({ key, workstream }) => [String(key), workstream] as const,
+					),
 				);
 				for (const number of [1, 2, 3, 4, 5]) {
 					expect(workstreams[keyOf(number)]).toBe("Workstream A");

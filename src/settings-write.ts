@@ -173,7 +173,7 @@ export function mergedSettingsWrite(
 	parsed: Configuration,
 	text: string,
 ): Configuration {
-	let raw: unknown = null;
+	let raw: unknown;
 	try {
 		raw = JSON.parse(text);
 	} catch {

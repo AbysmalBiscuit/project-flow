@@ -199,7 +199,9 @@ describe("factories", () => {
 			});
 			expect(saved.status).toBe(200);
 			expect(await readFile(app.configPath, "utf8")).toBe(before);
-			expect(JSON.parse(before).factories).toEqual(configured.factories);
+			expect((JSON.parse(before) as { factories: unknown }).factories).toEqual(
+				configured.factories,
+			);
 			expect(
 				requests.filter(
 					(request) =>
@@ -303,7 +305,9 @@ describe("factories", () => {
 					boxes: 2,
 				},
 			]);
-			const written = JSON.parse(await readFile(app.configPath, "utf8"));
+			const written = JSON.parse(await readFile(app.configPath, "utf8")) as {
+				factories: unknown;
+			};
 			expect(written.factories).toEqual([{ name: "work hub", url: hubUrl }]);
 		} finally {
 			await app.stop();

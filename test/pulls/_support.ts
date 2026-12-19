@@ -7,7 +7,7 @@ import recordedReviewRefusal from "../fixtures/github-pull-review-refused.json";
 import recordedReview from "../fixtures/github-pull-review.json";
 import recordedTeam from "../fixtures/linear-team-states.json";
 import outsideRelations from "../fixtures/outside-relations.json";
-import { urlOf } from "../support/fetch.ts";
+import { sentText, urlOf } from "../support/fetch.ts";
 import { page, recordedDiscovery, unrecorded } from "../support/github.ts";
 import { linearFake } from "../support/linear.ts";
 import { repoReadFromLists } from "../support/repo-read.ts";
@@ -98,7 +98,7 @@ export function mergeFake({
 				url,
 				method: "PUT",
 				authorization: new Headers(init?.headers).get("authorization"),
-				body: JSON.parse(String(init?.body)),
+				body: JSON.parse(sentText(init)),
 			});
 			if (refuses) {
 				return Response.json(recordedRefusal, { status: 405 });
@@ -109,7 +109,7 @@ export function mergeFake({
 		}
 		const method = (init?.method ?? "GET").toUpperCase();
 		if (url === `${pullApi}/reviews` && method === "POST") {
-			const sent = JSON.parse(String(init?.body)) as { body: string };
+			const sent = JSON.parse(sentText(init)) as { body: string };
 			reviews.push({ url, body: sent });
 			if (refusesReview) {
 				return Response.json(recordedReviewRefusal, { status: 422 });
@@ -289,7 +289,7 @@ export function linearMergeFake({
 		}
 		const pullApi = `https://api.github.com/repos/${pullRepo}/pulls/206`;
 		if (url === `${pullApi}/merge` && init?.method === "PUT") {
-			merges.push({ url, body: JSON.parse(String(init.body)) });
+			merges.push({ url, body: JSON.parse(sentText(init)) });
 			served.merged_at = "2026-10-18T12:00:00.000Z";
 			served.state = "closed";
 			return Response.json(recordedMerge);

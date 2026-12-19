@@ -257,12 +257,7 @@ export function MemoryList({
 				);
 			})}
 			{Array.from({ length: blank }, (_, index) => (
-				<li
-					// biome-ignore lint/suspicious/noArrayIndexKey: blank rows have no identity
-					key={index}
-					aria-hidden="true"
-					className={clsx(cardStyles.blank)}
-				/>
+				<li key={index} aria-hidden="true" className={clsx(cardStyles.blank)} />
 			))}
 		</ul>
 	);

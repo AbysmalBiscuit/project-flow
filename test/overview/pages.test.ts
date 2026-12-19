@@ -25,7 +25,7 @@ describe("page responses", () => {
 		);
 		const root = await mkdtemp(join(tmpdir(), "project-flow-store-"));
 		const databasePath = join(root, "store.sqlite");
-		let finish: (error?: unknown) => void = () => {};
+		let finish: (error?: Error) => void = () => {};
 		const checks = new Promise<void>((resolve, reject) => {
 			finish = (error) => {
 				if (error === undefined) {
@@ -69,7 +69,7 @@ describe("page responses", () => {
 								);
 							}
 							finish();
-						})().catch((error: unknown) => finish(error));
+						})().catch((error: Error) => finish(error));
 					},
 					waitForStop: checks,
 				}),
@@ -91,7 +91,7 @@ describe("page responses", () => {
 		);
 		const root = await mkdtemp(join(tmpdir(), "project-flow-store-"));
 		const databasePath = join(root, "store.sqlite");
-		let finish: (error?: unknown) => void = () => {};
+		let finish: (error?: Error) => void = () => {};
 		const checks = new Promise<void>((resolve, reject) => {
 			finish = (error) => {
 				if (error === undefined) {
@@ -153,7 +153,7 @@ describe("page responses", () => {
 								).json(),
 							);
 							finish();
-						})().catch((error: unknown) => finish(error));
+						})().catch((error: Error) => finish(error));
 					},
 					waitForStop: checks,
 				}),
@@ -174,7 +174,7 @@ describe("page responses", () => {
 		);
 		const root = await mkdtemp(join(tmpdir(), "project-flow-store-"));
 		const databasePath = join(root, "store.sqlite");
-		let finish: (error?: unknown) => void = () => {};
+		let finish: (error?: Error) => void = () => {};
 		const checks = new Promise<void>((resolve, reject) => {
 			finish = (error) => {
 				if (error === undefined) {
@@ -224,7 +224,7 @@ describe("page responses", () => {
 							);
 							expect(missing.status).toBe(404);
 							finish();
-						})().catch((error: unknown) => finish(error));
+						})().catch((error: Error) => finish(error));
 					},
 					waitForStop: checks,
 				}),

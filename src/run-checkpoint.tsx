@@ -169,11 +169,11 @@ function StageItem({
 	const [open, setOpen] = useState(stage.state === "current" || linked);
 	const item = useRef<HTMLLIElement>(null);
 	// The link scrolls to its stage once, so a later render keeps Lev's scroll.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the scroll runs on mount only
 	useEffect(() => {
 		if (linked) {
 			item.current?.scrollIntoView({ block: "start" });
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- the scroll runs on mount only
 	}, []);
 	return (
 		<li

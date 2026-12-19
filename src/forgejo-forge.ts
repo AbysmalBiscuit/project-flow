@@ -208,7 +208,7 @@ export function forgejoForge(access: ForgejoAccess, fetchImpl: Fetch): Forge {
 			);
 			return branches.map(({ name }) => name);
 		},
-		repoAutoMerge: async () => false,
+		repoAutoMerge: () => Promise.resolve(false),
 		pullOfUrl,
 	};
 }

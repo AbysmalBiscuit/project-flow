@@ -10,7 +10,7 @@ import pipelines from "../fixtures/gitlab/pipelines.json";
 import scratchProject from "../fixtures/gitlab/project.json";
 import workItems from "../fixtures/gitlab/work-items.json";
 import { withServer } from "../support/app.ts";
-import { json, urlOf } from "../support/fetch.ts";
+import { json, sentText, urlOf } from "../support/fetch.ts";
 import { linearFake } from "../support/linear.ts";
 
 export const gitlabRepo = "AbysmalBiscuit/project-flow-scratch";
@@ -70,7 +70,9 @@ const workItemsBody = z.object({
 
 /** A recorded answer as the repo at `repo` would give it. */
 function asRepo<Value>(recorded: Value, repo: string): Value {
-	return JSON.parse(JSON.stringify(recorded).replaceAll(gitlabRepo, repo));
+	return JSON.parse(
+		JSON.stringify(recorded).replaceAll(gitlabRepo, repo),
+	) as Value;
 }
 
 function parentOf({
@@ -146,9 +148,7 @@ export function gitlabFake(options: GitlabFake = {}): Fetch {
 			return json({ id: 2274988, username: "lev" }, options.userStatus ?? 200);
 		}
 		if (url.href === "https://gitlab.com/api/graphql") {
-			const { variables } = workItemsBody.parse(
-				JSON.parse(String(init?.body ?? "")),
-			);
+			const { variables } = workItemsBody.parse(JSON.parse(sentText(init)));
 			return json(
 				variables.path === repo
 					? asRepo(workItemsOf(variables.state, options), repo)

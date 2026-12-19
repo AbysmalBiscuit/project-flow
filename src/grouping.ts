@@ -200,6 +200,7 @@ export function placeTickets(
 	);
 	const subTicketsOf = (ticket: Ticket): Ticket[] =>
 		ticket.key === null ? [] : (parents.get(foldKey(ticket.key)) ?? []);
+	const position = new Map(tickets.map((ticket, index) => [ticket, index]));
 	const treeWorkstream = (root: Ticket): Workstream | undefined => {
 		const seen = new Set<Ticket>([root]);
 		const pending = [root];
@@ -215,10 +216,11 @@ export function placeTickets(
 				}
 			}
 		}
+		// A tie goes to the workstream that comes first in ticket order.
 		return mostCommon(
-			tickets.flatMap((ticket) =>
-				seen.has(ticket) ? (owned.get(ticket) ?? []) : [],
-			),
+			[...seen]
+				.toSorted((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0))
+				.flatMap((ticket) => owned.get(ticket) ?? []),
 		);
 	};
 	const outsideWorkstream = (root: Ticket): Workstream | undefined => {

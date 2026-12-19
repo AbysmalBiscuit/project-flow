@@ -273,6 +273,7 @@ export function Page() {
 	// The page opens on the first saved query, with its result.
 	const first = queries[0];
 	const [opened, setOpened] = useState(false);
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- `opened` lets the body run only once
 	useEffect(() => {
 		if (!opened && first !== undefined) {
 			setOpened(true);

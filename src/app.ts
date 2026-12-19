@@ -63,31 +63,13 @@ import { storeHoldsRead } from "./stored-page.ts";
 import { needsYouSeenId } from "./ticket-key.ts";
 import { projectTrackers } from "./tracker-route.ts";
 import { verificationRoutes } from "./verification-routes.ts";
+import { elkWorkerScript, forceWorkerScript } from "./worker-scripts.ts";
 import { workflowsRoutes } from "./workflows-routes.ts";
 import { guardWrites } from "./write-guard.ts";
 
-const elkWorkerFile = Bun.resolveSync(
-	"elkjs/lib/elk-worker.min.js",
-	import.meta.dir,
-);
-
-let forceWorkerScript: Promise<string> | undefined;
-
-/** Bundles the Force layout worker on its first request. */
-async function forceWorker(): Promise<Response> {
-	forceWorkerScript ??= Bun.build({
-		entrypoints: [Bun.resolveSync("./graph-force-worker.ts", import.meta.dir)],
-		target: "browser",
-		minify: true,
-	}).then(async (built) => {
-		const [script] = built.outputs;
-		if (script === undefined) {
-			throw new Error("the Force layout worker did not bundle");
-		}
-		return script.text();
-	});
-	return new Response(await forceWorkerScript, {
-		headers: { "content-type": "text/javascript" },
+async function scriptResponse(script: Promise<string>): Promise<Response> {
+	return new Response(await script, {
+		headers: { "content-type": "text/javascript;charset=utf-8" },
 	});
 }
 
@@ -563,7 +545,6 @@ export async function start(options: StartOptions): Promise<Running> {
 	const runTimer = setInterval(pollRuns, options.runTickMs ?? defaultRunTickMs);
 	runTimer.unref?.();
 	pollRuns();
-	let server: ReturnType<typeof Bun.serve>;
 	const pageResponse = async (request: Request): Promise<Response> => {
 		const bundled = await fetch(new URL("/_page", server.url));
 		const html = paintPage(
@@ -628,7 +609,7 @@ export async function start(options: StartOptions): Promise<Running> {
 			settings: configuration,
 		};
 	};
-	server = Bun.serve({
+	const server: ReturnType<typeof Bun.serve> = Bun.serve({
 		hostname: options.hostname,
 		port: options.port,
 		...(options.idleTimeoutSeconds === undefined
@@ -638,8 +619,8 @@ export async function start(options: StartOptions): Promise<Running> {
 		routes: guardWrites(
 			{
 				"/_page": page,
-				[elkWorkerPath]: () => new Response(Bun.file(elkWorkerFile)),
-				[forceWorkerPath]: forceWorker,
+				[elkWorkerPath]: () => scriptResponse(elkWorkerScript()),
+				[forceWorkerPath]: () => scriptResponse(forceWorkerScript()),
 				"/": pageResponse,
 				"/needs-you": pageResponse,
 				"/inbox": pageResponse,

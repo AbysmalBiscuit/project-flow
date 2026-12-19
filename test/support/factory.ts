@@ -52,7 +52,13 @@ export function readOrRunWrite(request: FactoryRequest): boolean {
 }
 
 /** The answer to each path. A function answer gives its body again on each request, from the request URL and method. */
-export type Answers = Record<string, unknown | null>;
+export type Answers = Record<string, unknown>;
+
+function isAnswerFunction(
+	value: unknown,
+): value is (url: URL, method: string, body?: string) => unknown {
+	return typeof value === "function";
+}
 
 /** A hub `GET /events` stream that the test writes frames to and drops. */
 export class EventFeed {
@@ -157,7 +163,7 @@ export function factoryFetch(
 			throw new TypeError("Unable to connect");
 		}
 		const answer = answers[url.pathname];
-		const body: unknown = await (typeof answer === "function"
+		const body: unknown = await (isAnswerFunction(answer)
 			? answer(
 					url,
 					init?.method ?? "GET",

@@ -34,9 +34,8 @@ export async function settledOverview<Body extends { polling?: true }>(
 	base: string,
 	read: (base: string) => Promise<Body>,
 ): Promise<Body> {
-	let body: Body | null = null;
 	while (true) {
-		body = await read(base);
+		const body = await read(base);
 		if (body.polling !== true) {
 			return body;
 		}

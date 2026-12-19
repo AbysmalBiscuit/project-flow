@@ -106,10 +106,13 @@ function historyAnswers(anchor: number, live: unknown[]): Answers {
 		"/daemon": hubAbout,
 		"/sources": { sources: [] },
 		"/runs": { runs: [...live, ...history.map((item) => item.run)] },
-		...Object.fromEntries(
+		...Object.fromEntries<unknown>(
 			history.flatMap(({ id, log }) => [
-				[`/runs/${id}/events`, eventLog(id, log)],
-				[`/runs/${id}/turns`, { turns: [buildTurn(1), buildTurn(0.5)] }],
+				[`/runs/${id}/events`, eventLog(id, log)] as const,
+				[
+					`/runs/${id}/turns`,
+					{ turns: [buildTurn(1), buildTurn(0.5)] },
+				] as const,
 			]),
 		),
 	};

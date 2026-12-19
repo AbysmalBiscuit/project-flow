@@ -128,7 +128,7 @@ function FileDiff({ file }: { file: RunFile }) {
 						.replace(/\n$/, "")
 						.split("\n")
 						.map((line, index) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: a patch can repeat a line, and its lines never move
+							// eslint-disable-next-line react/no-array-index-key -- a patch can repeat a line, and its lines never move
 							<span key={index} className={clsx(lineStyle(line))}>
 								{`${line}\n`}
 							</span>

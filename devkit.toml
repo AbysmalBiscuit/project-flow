@@ -70,7 +70,7 @@ description = "Run the HTTP-seam tests"
 run = ["sh", "scripts/test-slot.sh"]
 
 [tasks.lint]
-description = "Format check with bun fmt, then lint with Biome"
+description = "Format check with bun fmt, then lint with bun lint"
 run = ["bun", "run", "lint"]
 
 [tasks.check]
@@ -80,13 +80,17 @@ steps = [{ task = "typecheck" }, { task = "test" }, { task = "lint" }]
 [apps.project-flow]
 base_port = 47100
 path = "."
-launch = ["bun", "src/main.ts", "--port", "{{ port }}"]
+launch = ["./dist/project-flow", "--port", "{{ port }}"]
 url = "http://127.0.0.1:{{ port }}"
 
 [tasks.install]
 description = "Install the dependencies from the lockfile"
 run = ["bun", "install", "--frozen-lockfile"]
 
+[tasks.build]
+description = "Compile the app into dist/project-flow when its source changed"
+run = ["bun", "run", "build"]
+
 [tasks.start]
-description = "Install the dependencies, then serve the app"
-steps = [{ task = "install" }, { up = "project-flow" }]
+description = "Install the dependencies, compile the app when its source changed, then serve it"
+steps = [{ task = "install" }, { task = "build" }, { up = "project-flow" }]

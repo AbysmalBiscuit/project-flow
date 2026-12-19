@@ -18,7 +18,7 @@ Start the app:
 bun start
 ```
 
-`bun run dev` starts the app with hot reload. `devkit run task start` installs the dependencies, then serves the app on its devkit port.
+`bun run dev` starts the app with hot reload. `bun run build` compiles the app into `dist/project-flow`, and skips the compile when the source did not change. `devkit run task start` installs the dependencies, builds the app, then serves the executable on its devkit port.
 
 The process prints a URL on localhost. Open that URL in a browser.
 

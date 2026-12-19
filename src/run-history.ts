@@ -190,7 +190,9 @@ export type HostSample = {
 /** Whitespace, semicolons and comments: what may follow the one statement of a query. */
 const statementTail = /^(?:\s|;|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*$/;
 
-function insightValue(value: unknown): InsightValue {
+type SqliteValue = string | number | bigint | boolean | Uint8Array | null;
+
+function insightValue(value: SqliteValue): InsightValue {
 	if (
 		value === null ||
 		typeof value === "string" ||
@@ -876,13 +878,13 @@ export function runHistory(db: Database, path: string) {
 				const rows: InsightValue[][] = [];
 				let truncated = false;
 				for (const row of statement.iterate() as Iterable<
-					Record<string, unknown>
+					Record<string, SqliteValue>
 				>) {
 					if (rows.length === insightRowLimit) {
 						truncated = true;
 						break;
 					}
-					rows.push(columns.map((name) => insightValue(row[name])));
+					rows.push(columns.map((name) => insightValue(row[name] ?? null)));
 				}
 				statement.finalize();
 				return {

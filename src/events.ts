@@ -1,7 +1,7 @@
 type AppEvent = "overview" | "views" | "notification" | "progress" | "boot";
 type StreamEvent = "open" | AppEvent;
 
-type Listener = (event: MessageEvent) => void;
+type Listener = (event: MessageEvent<string>) => void;
 
 /** A message between the tabs of the page: a stream event, or a new tab asking for the latest events. */
 type Wire =
@@ -17,13 +17,13 @@ const appEvents: AppEvent[] = [
 const sharedName = "project-flow-events";
 
 const listeners = new Map<StreamEvent, Set<Listener>>();
-const latest = new Map<AppEvent, MessageEvent>();
+const latest = new Map<AppEvent, MessageEvent<string>>();
 let source: EventSource | null = null;
 let channel: BroadcastChannel | null = null;
 let leaving: AbortController | null = null;
 let users = 0;
 
-function remember(name: AppEvent, event: MessageEvent): void {
+function remember(name: AppEvent, event: MessageEvent<string>): void {
 	latest.set(name, event);
 	if (name === "progress") {
 		const progress = JSON.parse(event.data) as { ended?: boolean };
@@ -51,7 +51,9 @@ function relay(name: StreamEvent, data: string): void {
 function stream(): EventSource {
 	const opened = new EventSource("/api/events");
 	for (const name of appEvents) {
-		opened.addEventListener(name, (event) => relay(name, event.data));
+		opened.addEventListener(name, (event: MessageEvent<string>) =>
+			relay(name, event.data),
+		);
 	}
 	opened.addEventListener("open", () => relay("open", ""));
 	return opened;

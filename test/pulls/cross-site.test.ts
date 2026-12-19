@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { withApp } from "../project-harness.ts";
+import { urlOf } from "../support/fetch.ts";
 import {
 	githubEnv,
 	mergeFake,
@@ -18,8 +19,8 @@ describe("writes from another site", () => {
 		await withApp(
 			widgetConfig,
 			(input, init) => {
-				if (init?.method === "POST" && !String(input).endsWith("graphql")) {
-					sentToGitHub.push(String(input));
+				if (init?.method === "POST" && !urlOf(input).endsWith("graphql")) {
+					sentToGitHub.push(urlOf(input));
 				}
 				return fake.fetch(input, init);
 			},

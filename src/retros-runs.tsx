@@ -91,11 +91,7 @@ export function RunsTable({
 						);
 					})}
 					{Array.from({ length: blank }, (_, index) => (
-						<tr
-							// biome-ignore lint/suspicious/noArrayIndexKey: blank rows have no identity
-							key={index}
-							className={clsx(styles.fixedRow)}
-						/>
+						<tr key={index} className={clsx(styles.fixedRow)} />
 					))}
 				</tbody>
 			</table>

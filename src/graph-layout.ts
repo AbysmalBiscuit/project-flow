@@ -215,7 +215,10 @@ export function layoutInput(
 	);
 	const { links, copies } = framed
 		? parentLinks(placed, hiddenParents)
-		: { links: new Map<string, string>(), copies: new Map() };
+		: {
+				links: new Map<string, string>(),
+				copies: new Map<string, Placed & { of: string }>(),
+			};
 	const heading = new Set(links.values());
 	const laid = [
 		...placed

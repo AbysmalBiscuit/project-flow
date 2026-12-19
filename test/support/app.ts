@@ -99,12 +99,13 @@ export async function withServer(
 		base: string,
 		advance: (ms: number) => void,
 	) => void = () => {};
-	let checksError: unknown;
+	let checksError: Error | undefined;
 	const done = new Promise<void>((resolve, reject) => {
 		startChecks = (base: string, advance: (ms: number) => void) => {
 			checks(base, advance).then(resolve, (error: unknown) => {
-				checksError = error;
-				reject(error instanceof Error ? error : new Error("checks failed"));
+				checksError =
+					error instanceof Error ? error : new Error("checks failed");
+				reject(checksError);
 			});
 		};
 	});

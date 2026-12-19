@@ -105,7 +105,7 @@ export function linearFake(options: LinearFake = {}): Fetch {
 						const rows = (await rest.json()) as unknown;
 						if (Array.isArray(rows)) {
 							const withDeps = await Promise.all(
-								rows.map(async (item) => {
+								(rows as unknown[]).map(async (item) => {
 									const number = (item as { number?: number }).number;
 									if (number === undefined) {
 										return item;

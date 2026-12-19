@@ -8,6 +8,15 @@ export function urlOf(input: string | URL | Request): string {
 	return input.url;
 }
 
+/** The text body that a request sends, or "" when it sends none. */
+export function sentText(init?: RequestInit): string {
+	const body = init?.body ?? "";
+	if (typeof body !== "string") {
+		throw new TypeError("the fake reads only a text body");
+	}
+	return body;
+}
+
 export type TrackerRequest = {
 	url: string;
 	query: string;
@@ -18,7 +27,7 @@ export function trackerRequest(
 	input: string | URL | Request,
 	init?: RequestInit,
 ): TrackerRequest {
-	const body = typeof init?.body === "string" ? init.body : "";
+	const body = sentText(init);
 	let query = "";
 	let variables: Record<string, unknown> = {};
 	if (body !== "") {

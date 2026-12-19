@@ -318,14 +318,13 @@ describe("settings", () => {
 					current.projects &&
 						Array.isArray(current.projects) &&
 						current.projects.some(
-							(row) =>
+							(row: unknown) =>
 								typeof row === "object" &&
 								row !== null &&
 								"key" in row &&
 								row.key === shown &&
 								"expectedBots" in row &&
-								Array.isArray(row.expectedBots) &&
-								row.expectedBots.length === 0,
+								Bun.deepEquals(row.expectedBots, []),
 						),
 				).toBe(true);
 				const {

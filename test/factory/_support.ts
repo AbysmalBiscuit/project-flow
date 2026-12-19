@@ -19,7 +19,7 @@ import {
 	readOrRunWrite,
 	serve,
 } from "../support/factory.ts";
-import { json, trackerRequest, urlOf } from "../support/fetch.ts";
+import { json, sentText, trackerRequest, urlOf } from "../support/fetch.ts";
 import {
 	issuesResponse,
 	listedRead,
@@ -317,7 +317,7 @@ export async function serveGithub(
 		const added = url.match(/\/repos\/acme\/widget\/issues\/(\d+)\/labels$/);
 		if (added !== null && init?.method === "POST") {
 			const number = Number(added[1]);
-			const sent = JSON.parse(String(init.body)) as { labels: string[] };
+			const sent = JSON.parse(sentText(init)) as { labels: string[] };
 			labels.set(number, [...(labels.get(number) ?? []), ...sent.labels]);
 			return json(
 				(labels.get(number) ?? []).map((name) => ({ name })),

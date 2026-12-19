@@ -138,14 +138,10 @@ export function FrictionGroups({
 						);
 					})}
 					{Array.from({ length: blank }, (_, index) => (
-						<tr
-							// biome-ignore lint/suspicious/noArrayIndexKey: blank rows have no identity
-							key={index}
-							className={clsx(styles.fixedRow)}
-						>
-							<td className={clsx(styles.td)} />
-							<td className={clsx(styles.td)} />
-							<td className={clsx(styles.td)} />
+						<tr key={index} className={clsx(styles.fixedRow)}>
+							<td className={clsx(styles.td)} aria-hidden="true" />
+							<td className={clsx(styles.td)} aria-hidden="true" />
+							<td className={clsx(styles.td)} aria-hidden="true" />
 						</tr>
 					))}
 				</tbody>
@@ -179,6 +175,7 @@ function StageTable({ retro }: { retro: RetroDetail }) {
 						<th className={clsx(styles.th, styles.number)}>
 							{columns.retries}
 						</th>
+						{/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- the bars repeat the minutes column */}
 						<th className={clsx(styles.th, styles.barCell)} />
 					</tr>
 				</thead>

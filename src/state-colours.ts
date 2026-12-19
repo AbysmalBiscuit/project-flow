@@ -105,7 +105,9 @@ export function watchStateColours(): void {
 		) {
 			return;
 		}
-		const states = event.query.state.data?.states;
+		const states = pageQueryClient.getQueryData(
+			pageQuery.settings.queryKey,
+		)?.states;
 		if (states !== undefined) {
 			applyStateColours(categoryColours(states));
 		}

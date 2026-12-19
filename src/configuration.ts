@@ -433,6 +433,7 @@ export async function loadConfiguration(path: string): Promise<Configuration> {
 			code === "ENOENT"
 				? `configuration file is missing: ${path}`
 				: `configuration file cannot be read: ${path}`,
+			{ cause: error },
 		);
 	}
 	return parseConfiguration(text);

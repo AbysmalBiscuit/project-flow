@@ -76,7 +76,7 @@ export function ChecksTable({
 									<span className={clsx(styles.strip)}>
 										{check.last.map((passed, at) => (
 											<i
-												// biome-ignore lint/suspicious/noArrayIndexKey: a result has no id, and the strip only grows at its end.
+												// eslint-disable-next-line react/no-array-index-key -- a result has no id, and the strip only grows at its end.
 												key={at}
 												className={clsx(
 													styles.cell,
@@ -229,10 +229,6 @@ export function RunsList({
 
 function BlankRows({ count }: { count: number }) {
 	return Array.from({ length: count }, (_, index) => (
-		<tr
-			// biome-ignore lint/suspicious/noArrayIndexKey: blank rows have no identity
-			key={index}
-			className={clsx(styles.fixedRow)}
-		/>
+		<tr key={index} className={clsx(styles.fixedRow)} />
 	));
 }

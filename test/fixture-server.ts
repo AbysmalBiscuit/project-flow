@@ -196,7 +196,7 @@ const result = await run(
 		stderr: (line) => console.error(line),
 		waitForStop: new Promise((resolve) => {
 			const stop = () => {
-				gate.stop(true);
+				void gate.stop(true);
 				void rm(data, { recursive: true, force: true }).finally(() =>
 					resolve(),
 				);

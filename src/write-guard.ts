@@ -71,6 +71,12 @@ function crossSiteRefusal(
 	return null;
 }
 
+type Handler = (...args: [Request, ...unknown[]]) => unknown;
+
+function isHandler(value: unknown): value is Handler {
+	return typeof value === "function";
+}
+
 /** Puts the cross-site refusal in front of each write method of a route table. */
 export function guardWrites<Routes extends Record<string, unknown>>(
 	routes: Routes,
@@ -84,8 +90,8 @@ export function guardWrites<Routes extends Record<string, unknown>>(
 		const methods: Record<string, unknown> = { ...route };
 		for (const method of writeMethods) {
 			const handler = methods[method];
-			if (typeof handler === "function") {
-				methods[method] = (...args: [Request, ...unknown[]]) =>
+			if (isHandler(handler)) {
+				methods[method] = (...args: Parameters<Handler>) =>
 					crossSiteRefusal(args[0], hostname, server()) ?? handler(...args);
 			}
 		}

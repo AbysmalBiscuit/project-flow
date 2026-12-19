@@ -125,7 +125,7 @@ describe("ticket search", () => {
 					fetch(new URL(`/api/search?q=${encodeURIComponent(q)}`, base)).then(
 						async (response) => {
 							expect(response.status).toBe(200);
-							return response.json();
+							return response.json() as Promise<unknown>;
 						},
 					);
 				Promise.all([

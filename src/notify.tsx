@@ -2,7 +2,7 @@ import type { Notification as InboxNotification } from "./domain.ts";
 import { onAppEvent } from "./events.ts";
 import { triggerLabel } from "./terms.ts";
 
-function showNotification(event: MessageEvent): void {
+function showNotification(event: MessageEvent<string>): void {
 	const notification = JSON.parse(event.data) as InboxNotification;
 	const title = triggerLabel[notification.trigger];
 	const body = `${notification.project}: ${notification.text}`;

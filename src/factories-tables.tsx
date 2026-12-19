@@ -162,11 +162,7 @@ export function RunningTable({
 						);
 					})}
 					{Array.from({ length: blank }, (_, index) => (
-						<tr
-							// biome-ignore lint/suspicious/noArrayIndexKey: blank rows have no identity
-							key={index}
-							className={clsx(tableStyles.fixedRow)}
-						/>
+						<tr key={index} className={clsx(tableStyles.fixedRow)} />
 					))}
 				</tbody>
 			</table>
@@ -236,7 +232,6 @@ export function AttentionList({
 			))}
 			{Array.from({ length: blank }, (_, index) => (
 				<li
-					// biome-ignore lint/suspicious/noArrayIndexKey: blank rows have no identity
 					key={index}
 					aria-hidden="true"
 					className={clsx(tableStyles.item, tableStyles.blankItem)}
