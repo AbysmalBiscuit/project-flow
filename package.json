@@ -6,6 +6,7 @@
 	"scripts": {
 		"start": "bun src/main.ts",
 		"dev": "bun --hot src/main.ts",
+		"build": "bun scripts/build.ts",
 		"typecheck": "bun check",
 		"test": "sh scripts/test-slot.sh",
 		"lint": "bun fmt --check && bun lint --max-warnings 0 && bun src/lint-tokens.ts; token_status=$?; bun src/lint-terms.ts; term_status=$?; test \"$token_status\" = 0 && test \"$term_status\" = 0",
