@@ -1,9 +1,7 @@
-import { afterAll } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const nowhere = "unix:path=/session-bus-goes-nowhere";
+const gitConfig = join(import.meta.dir, "support/gitconfig");
 
 function isolateBus(env: Record<string, string | undefined>): void {
 	for (const name of Object.keys(env)) {
@@ -27,25 +25,12 @@ function dropInjectedGitConfig(env: Record<string, string | undefined>): void {
 	}
 }
 
-function testGitConfig(): string {
-	const configured = process.env.PROJECT_FLOW_TEST_GIT_CONFIG;
-	if (configured !== undefined && configured !== "") {
-		return configured;
-	}
-	const dir = join(tmpdir(), `project-flow-git-config-${process.pid}`);
-	mkdirSync(dir, { recursive: true });
-	const path = join(dir, "gitconfig");
-	writeFileSync(path, "[maintenance]\n\tauto = false\n");
-	process.env.PROJECT_FLOW_TEST_GIT_CONFIG = path;
-	return path;
-}
-
 function isolateGit(env: Record<string, string | undefined>): void {
 	dropInjectedGitConfig(env);
 	delete env.GIT_ASKPASS;
 	delete env.SSH_ASKPASS;
 	env.GIT_TERMINAL_PROMPT = "0";
-	env.GIT_CONFIG_GLOBAL = testGitConfig();
+	env.GIT_CONFIG_GLOBAL = gitConfig;
 	env.GIT_CONFIG_NOSYSTEM = "1";
 }
 
@@ -54,14 +39,7 @@ function isolateChild(env: Record<string, string | undefined>): void {
 	isolateGit(env);
 }
 
-const ownedConfig = testGitConfig();
 isolateChild(process.env);
-
-afterAll(() => {
-	if (process.env.PROJECT_FLOW_TEST_GIT_CONFIG === ownedConfig) {
-		rmSync(dirname(ownedConfig), { recursive: true, force: true });
-	}
-});
 
 const spawn = Bun.spawn.bind(Bun);
 const spawnSync = Bun.spawnSync.bind(Bun);
