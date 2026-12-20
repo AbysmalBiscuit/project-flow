@@ -32,7 +32,7 @@ export function rowsBetween(
 		: rows.slice(Math.min(from, to), Math.max(from, to) + 1);
 }
 
-/** The selection of a table that shows `rows`. A row that leaves the table leaves the selection. */
+/** The selection of a table that shows `rows`. `selected` holds only rows that the table shows, so an action never takes a hidden row. */
 export function useRowSelection(rows: readonly string[]) {
 	const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
 	const anchor = useRef<string | null>(null);
