@@ -6,6 +6,7 @@ import type { DayOutcome, StageDuration } from "./factories-page.ts";
 import { styles } from "./factories-parts.tsx";
 import { factoriesCopy, spanText } from "./factories-terms.ts";
 import type { RangeDays } from "./factories-view.ts";
+import { Hint } from "./hint.tsx";
 import { costLabel } from "./run-terms.ts";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
@@ -358,7 +359,7 @@ export function StageTable({
 		return <p className={clsx(styles.empty)}>{factoriesCopy.noStages(days)}</p>;
 	}
 	const shown = all ? stages : stages.slice(0, shortStageList);
-	const { columns } = factoriesCopy;
+	const { columns, tips } = factoriesCopy;
 	const slowest = Math.max(...stages.map((stage) => stage.p95S));
 	const share = (seconds: number) =>
 		`${slowest === 0 ? 0 : (seconds / slowest) * 100}%`;
@@ -370,15 +371,19 @@ export function StageTable({
 						<th className={clsx(styles.th)}>{columns.stageName}</th>
 						<th className={clsx(styles.th)}>{columns.role}</th>
 						<th className={clsx(styles.th, styles.number)}>{columns.runs}</th>
-						<th className={clsx(styles.th, styles.number)}>{columns.p50}</th>
-						<th className={clsx(styles.th, styles.number)}>{columns.p95}</th>
+						<th className={clsx(styles.th, styles.number)}>
+							<Hint tip={tips.p50}>{columns.p50}</Hint>
+						</th>
+						<th className={clsx(styles.th, styles.number)}>
+							<Hint tip={tips.p95}>{columns.p95}</Hint>
+						</th>
 						<th
 							className={clsx(styles.th, chartStyles.spreadColumn, styles.wide)}
 						>
 							{columns.spread}
 						</th>
 						<th className={clsx(styles.th, styles.number)}>
-							{columns.retries}
+							<Hint tip={tips.retries}>{columns.retries}</Hint>
 						</th>
 						<th className={clsx(styles.th, styles.number)}>
 							{columns.costPerRun}

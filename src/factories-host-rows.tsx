@@ -17,6 +17,7 @@ import {
 import { factoryCheckMs } from "./factories-page.ts";
 import { styles } from "./factories-parts.tsx";
 import { factoriesCopy } from "./factories-terms.ts";
+import { Hint } from "./hint.tsx";
 import type { HostHealth } from "./host-health.ts";
 import { colours, measure, radius } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
@@ -90,7 +91,7 @@ function HostFoot({ host }: { host: HostHealth }) {
 			<div className={clsx(styles.legend)}>
 				<span className={clsx(styles.legendItem)}>
 					<span className={clsx(styles.swatch, hostRowStyles.iowait)} />
-					{factoriesCopy.iowait}
+					<Hint tip={factoriesCopy.tips.iowait}>{factoriesCopy.iowait}</Hint>
 				</span>
 				<span>
 					{factoriesCopy.hostSize(
@@ -123,6 +124,7 @@ function HostRows({ host }: { host: HostHealth }) {
 		<>
 			<Meter
 				label={factoriesCopy.meters.loadPerCore}
+				tip={factoriesCopy.tips.load}
 				value={factoriesCopy.loadPerCore(
 					load.perCore.toFixed(2),
 					load.m5.toFixed(1),

@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { FactoriesPage } from "./factories-page.ts";
 import { styles } from "./factories-parts.tsx";
 import { factoriesCopy, spanText } from "./factories-terms.ts";
+import { Hint } from "./hint.tsx";
 import { costLabel } from "./run-terms.ts";
 import { colours, measure, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
@@ -50,16 +51,20 @@ function Tile({
 	label,
 	value,
 	detail,
+	tip,
 	tone,
 }: {
 	label: string;
 	value: string;
 	detail: string;
+	tip?: string;
 	tone?: "warn" | "bad";
 }) {
 	return (
 		<div className={clsx(styles.card)}>
-			<div className={clsx(tilesStyles.kicker)}>{label}</div>
+			<div className={clsx(tilesStyles.kicker)}>
+				{tip === undefined ? label : <Hint tip={tip}>{label}</Hint>}
+			</div>
 			<div
 				className={clsx(
 					tilesStyles.tileValue,
@@ -120,6 +125,7 @@ export function Tiles({ page, now }: { page: FactoriesPage; now: number }) {
 			/>
 			<Tile
 				label={factoriesCopy.tiles.cost}
+				tip={factoriesCopy.tips.cost}
 				value={`$${Math.round(tiles.cost.last)}`}
 				detail={factoriesCopy.perMerged(
 					tiles.cost.perMerged === null

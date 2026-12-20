@@ -12,6 +12,7 @@ import { styles } from "./factories-parts.tsx";
 import { AgentWork, Stepper } from "./factories-steps.tsx";
 import { factoriesCopy, spanText } from "./factories-terms.ts";
 import { since } from "./factories-tiles.tsx";
+import { Hint } from "./hint.tsx";
 import { runPagePath } from "./page-links.ts";
 import { costLabel } from "./run-terms.ts";
 import { ticketLabel } from "./ticket-key.ts";
@@ -142,7 +143,9 @@ export function RunningTable({
 												tableStyles.stagePill,
 											)}
 										>
-											{factoriesCopy.pastP95}
+											<Hint tip={factoriesCopy.tips.pastP95}>
+												{factoriesCopy.pastP95}
+											</Hint>
 										</span>
 									)}
 								</td>

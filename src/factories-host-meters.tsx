@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { styles } from "./factories-parts.tsx";
 import { factoriesCopy, roughSpanText } from "./factories-terms.ts";
+import { Hint } from "./hint.tsx";
 import type { HostDisk, HostHealth, HostLevel } from "./host-health.ts";
 import { colours, font, measure, space, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
@@ -132,12 +133,14 @@ const mountLabel = (mount: string) =>
 
 export function Meter({
 	label,
+	tip,
 	value,
 	children,
 	small = false,
 	mono = false,
 }: {
 	label: string;
+	tip?: string;
 	value: string;
 	children: ReactNode;
 	small?: boolean;
@@ -150,9 +153,15 @@ export function Meter({
 				small && hostMeterStyles.meterSmall,
 			)}
 		>
-			<span className={clsx(mono && hostMeterStyles.mono)} title={label}>
-				{label}
-			</span>
+			{tip === undefined ? (
+				<span className={clsx(mono && hostMeterStyles.mono)} title={label}>
+					{label}
+				</span>
+			) : (
+				<span>
+					<Hint tip={tip}>{label}</Hint>
+				</span>
+			)}
 			{children}
 			<span className={clsx(hostMeterStyles.meterValue)}>{value}</span>
 		</div>

@@ -88,6 +88,17 @@ export const workflowsCopy = {
 		stages: "Stages",
 		costShare: "Cost share",
 	},
+	tips: {
+		merged: "The share of the ended runs of this version whose PR merged.",
+		median: "The median time from start to end of the ended runs.",
+		perRun: "The mean cost of a run of this version.",
+		visits:
+			"How many times a run enters the stage, on average. More than 1 means that runs come back to it.",
+		failRate: "The share of the visits to the stage that failed.",
+		rounds: "The number of visits to the reviewer stages in the run.",
+		costShare:
+			"The share of the agent cost of this version that the stages of the role used.",
+	},
 	none: "-",
 	/** A time in seconds as a span, or a dash. */
 	seconds: (value: number | null): string =>
@@ -124,6 +135,16 @@ export const verificationCopy = {
 		"What each run proved before merge: the Done-when verdicts, the review check, the gates and CI.",
 	percent,
 	perRun,
+	tips: {
+		firstRound:
+			"The share of the Done-when verdicts in the first round that are verified.",
+		rejected:
+			"The Done-when lines that the verifier rejected, counted again in each round.",
+		failLines:
+			"The FAIL lines of the last review check of each round, divided by the runs that have a verification record.",
+		ci: "The share of the runs with a CI proof whose last proof passed. First push is the share whose first proof passed.",
+		passRate: "The share of the results of this check that passed.",
+	},
 	tiles: {
 		firstRound: "Verified in round 1",
 		rejected: "Rejected verdicts",
@@ -224,6 +245,14 @@ export const retrosCopy = {
 		kind: "Kind",
 		cause: "Cause",
 		runs: "Runs",
+	},
+	tips: {
+		smoothness:
+			"How well the run went. The factory sets the level with a fixed rule. From best to worst: smooth, bumpy, rough, stalled, and failed.",
+		rounds: "The larger of the review rounds and the PR rounds of the run.",
+		friction:
+			"The points where the run lost time or met an obstacle, such as a retry, a question, or a resume.",
+		lost: "The time that the friction points cost.",
 	},
 	tiles: {
 		duration: "Duration",

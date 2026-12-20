@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, useState } from "react";
 
 import { textControl } from "./control-styles.ts";
+import { percentileTip } from "./factories-terms.ts";
+import { Hint } from "./hint.tsx";
 import { runPagePath } from "./page-links.ts";
 import { roleInkOf } from "./run-graph-outline.tsx";
 import { runResultLabel } from "./terms.ts";
@@ -129,7 +131,11 @@ function Table<K extends string>({
 									column.number === true && tablesStyles.number,
 								)}
 							>
-								{column.label}
+								{column.tip === undefined ? (
+									column.label
+								) : (
+									<Hint tip={column.tip}>{column.label}</Hint>
+								)}
 							</th>
 						))}
 					</tr>
@@ -167,16 +173,36 @@ export function StagesTable({ stages }: { stages: WorkflowStage[] }) {
 	if (stages.length === 0) {
 		return <p className={clsx(styles.empty)}>{workflowsCopy.noStages}</p>;
 	}
-	const { columns } = workflowsCopy;
+	const { columns, tips } = workflowsCopy;
 	return (
 		<>
 			<Table
 				columns={[
 					{ key: "stage", label: columns.stage },
-					{ key: "visits", label: columns.visits, number: true },
-					{ key: "failRate", label: columns.failRate, number: true },
-					{ key: "p50", label: columns.p50, number: true },
-					{ key: "p95", label: columns.p95, number: true },
+					{
+						key: "visits",
+						label: columns.visits,
+						number: true,
+						tip: tips.visits,
+					},
+					{
+						key: "failRate",
+						label: columns.failRate,
+						number: true,
+						tip: tips.failRate,
+					},
+					{
+						key: "p50",
+						label: columns.p50,
+						number: true,
+						tip: percentileTip.p50,
+					},
+					{
+						key: "p95",
+						label: columns.p95,
+						number: true,
+						tip: percentileTip.p95,
+					},
 					{ key: "tokens", label: columns.tokens, number: true },
 					{ key: "cost", label: columns.cost, number: true },
 				]}
@@ -218,7 +244,7 @@ export function RunsTable({ runs }: { runs: WorkflowRun[] }) {
 	if (runs.length === 0) {
 		return <p className={clsx(styles.empty)}>{workflowsCopy.noRuns}</p>;
 	}
-	const { columns } = workflowsCopy;
+	const { columns, tips } = workflowsCopy;
 	return (
 		<Table
 			columns={[
@@ -226,7 +252,12 @@ export function RunsTable({ runs }: { runs: WorkflowRun[] }) {
 				{ key: "ticket", label: columns.ticket },
 				{ key: "factory", label: columns.factory },
 				{ key: "duration", label: columns.duration, number: true },
-				{ key: "rounds", label: columns.rounds, number: true },
+				{
+					key: "rounds",
+					label: columns.rounds,
+					number: true,
+					tip: tips.rounds,
+				},
 				{ key: "pr", label: columns.pr },
 				{ key: "cost", label: columns.runCost, number: true },
 			]}
@@ -279,7 +310,7 @@ export function RunsTable({ runs }: { runs: WorkflowRun[] }) {
 }
 
 export function RolesTable({ roles }: { roles: WorkflowRole[] }) {
-	const { columns } = workflowsCopy;
+	const { columns, tips } = workflowsCopy;
 	return (
 		<>
 			<div className={clsx(tablesStyles.paneHead)}>
@@ -299,7 +330,12 @@ export function RolesTable({ roles }: { roles: WorkflowRole[] }) {
 						{ key: "harness", label: columns.harness },
 						{ key: "model", label: columns.model },
 						{ key: "stages", label: columns.stages },
-						{ key: "share", label: columns.costShare, number: true },
+						{
+							key: "share",
+							label: columns.costShare,
+							number: true,
+							tip: tips.costShare,
+						},
 					]}
 					rows={roles.map((role) => ({
 						key: role.role,
