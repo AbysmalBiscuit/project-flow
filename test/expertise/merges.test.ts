@@ -1,6 +1,7 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import { hub } from "../support/factory.ts";
+import { answerAfter, shortLimits } from "../support/limits.ts";
 import {
 	graph,
 	pageWhere,
@@ -9,29 +10,6 @@ import {
 	served,
 	serveExpertise,
 } from "./_support.ts";
-
-/** Ends each time limit 500 times sooner: the 5 s limit of a factory request after 10 ms, and a 180 s limit after 360 ms. */
-function shortLimits() {
-	const timeout = AbortSignal.timeout.bind(AbortSignal);
-	return spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
-		timeout(ms / 500),
-	);
-}
-
-/** Gives `body` after `ms`, unless the app ends the request first. */
-function answerAfter(
-	ms: number,
-	body: unknown,
-	signal: AbortSignal | null | undefined,
-): Promise<unknown> {
-	return new Promise((resolve, reject) => {
-		const timer = setTimeout(() => resolve(body), ms);
-		signal?.addEventListener("abort", () => {
-			clearTimeout(timer);
-			reject(signal.reason as Error);
-		});
-	});
-}
 
 test("a merge confirm waits for a daemon that takes longer than the limit of a factory request", async () => {
 	const app = await serveExpertise({

@@ -217,7 +217,9 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 			},
 		},
 		"/api/memories/:owner/:name/merges": {
-			POST: async (request) => {
+			POST: async (request, server) => {
+				// A merge can take minutes, and Bun closes a connection that is idle for longer than its idle timeout.
+				server.timeout(request, 0);
 				const parsed = mergeBody.safeParse(
 					await request.json().catch(() => null),
 				);

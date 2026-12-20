@@ -2,7 +2,13 @@ import type { z } from "zod";
 
 import type { Factory } from "./configuration.ts";
 import type { FactoryRun } from "./domain.ts";
-import { body, NotServed, reader, Unreachable } from "./factory-http.ts";
+import {
+	body,
+	factoryRequestLimitMs,
+	NotServed,
+	reader,
+	Unreachable,
+} from "./factory-http.ts";
 import { levSender, reasonOf } from "./factory-run-actions.ts";
 import type { HistoryAnswer } from "./factory-run-history.ts";
 import type { ReadRun, StatusRows } from "./factory-run-rows.ts";
@@ -21,6 +27,9 @@ import {
 	type MergeBody,
 } from "./memories-page.ts";
 import type { StartedJob } from "./ports.ts";
+
+/** A daemon reads each memory of a merge from its store, one after the other, before it answers. */
+const mergeLimitMs = 180_000;
 
 /** The memory reads, the vote and the corrections of a repo, on the factory whose row gives the newest run of the repo its status. */
 export function factoryMemoryReader(deps: {
@@ -66,6 +75,7 @@ export function factoryMemoryReader(deps: {
 		json: unknown,
 		refusal: string,
 		schema: z.ZodType<T>,
+		limitMs = factoryRequestLimitMs,
 	): Promise<T | "not served" | { refused: string } | null> => {
 		const url = factoryOf(repo);
 		if (url === undefined) {
@@ -76,6 +86,7 @@ export function factoryMemoryReader(deps: {
 				deps.fetchImpl,
 				url,
 				deps.signal,
+				limitMs,
 			)(path, { json });
 			if (!response.ok) {
 				const reason = await reasonOf(response);
@@ -215,6 +226,7 @@ export function factoryMemoryReader(deps: {
 				{ text: merge.text, author: levSender, memories: merge.memories },
 				"the factory refused the merge",
 				memoryHistory,
+				mergeLimitMs,
 			),
 	};
 }

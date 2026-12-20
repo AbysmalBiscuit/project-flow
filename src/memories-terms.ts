@@ -28,7 +28,11 @@ export const memoriesCopy = {
 	pick: "Pick a memory to see its history.",
 	voteFailed: "The vote did not reach the factory.",
 	correctionFailed: "The correction did not reach the factory.",
-	mergeFailed: "The merge did not reach the factory.",
+	mergeFailed:
+		"The factory did not answer the merge. It may still apply the merge.",
+	merging: "The factory merges the memories...",
+	notMergeable: (count: number, total: number): string =>
+		`A merge takes only lessons that are not suppressed or superseded. ${count} of the ${total} selected memories cannot merge.`,
 	supersede: "Supersede",
 	supersedeTip:
 		"Replace this memory with a new one, with evidence that its claim is wrong.",
@@ -89,7 +93,7 @@ export const memoriesCopy = {
 		verified:
 			"Memories that evidence supports. A vote for a memory is evidence.",
 		suppressed:
-			"Memories that a person took out of search. Only a person restores them.",
+			"Memories that a person or workcell took out of search. A restore brings them back.",
 		superseded: "Memories that a newer memory replaced.",
 		merges: undefined,
 	},

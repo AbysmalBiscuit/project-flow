@@ -69,6 +69,10 @@ const repoStyles = stylex.create({
 	search: {
 		flexGrow: 1,
 	},
+	barLine: {
+		flexBasis: "100%",
+		margin: 0,
+	},
 	softBar: {
 		display: "flex",
 		flexWrap: "wrap",
@@ -113,6 +117,9 @@ function SelectionActions({
 	const suppressed = rows
 		.filter((row) => row.state === "suppressed")
 		.map((row) => row.id);
+	const notMergeable = rows.filter(
+		(row) => row.kind !== "lesson" || !inSearch.includes(row.id),
+	).length;
 	const busy = merge.isPending || bulk.isPending;
 	const apply = (targets: readonly string[], action: MemoryBulkAction) =>
 		bulk.mutate(
@@ -158,10 +165,20 @@ function SelectionActions({
 				<Button
 					label={memoriesCopy.merge(ids.length)}
 					tooltip={memoriesCopy.mergeTip}
-					disabled={busy}
+					disabled={busy || notMergeable > 0}
 					onClick={() => setDialog("merge")}
 				/>
 			</div>
+			{notMergeable > 0 ? (
+				<p className={clsx(repoStyles.barLine)}>
+					{memoriesCopy.notMergeable(notMergeable, ids.length)}
+				</p>
+			) : null}
+			{merge.isPending ? (
+				<p role="status" className={clsx(repoStyles.barLine)}>
+					{memoriesCopy.merging}
+				</p>
+			) : null}
 			{dialog === "merge" ? (
 				<MergeDialog
 					id={`${dialogId}-merge`}
@@ -243,6 +260,20 @@ function MemorySelectionBar({
 	);
 	const holds = (ids: readonly string[] | undefined) =>
 		rows.some((row) => ids?.includes(row.id) === true);
+	const failures = (
+		<>
+			{merge.isError && holds(merge.variables.memories) ? (
+				<p className={clsx(styles.warn, repoStyles.barLine)}>
+					{merge.error.message}
+				</p>
+			) : null}
+			{bulk.data !== undefined && holds(bulk.data.failed) ? (
+				<p className={clsx(styles.warn, repoStyles.barLine)}>
+					{memoriesCopy.bulkFailed(bulk.data.failed.length, bulk.data.total)}
+				</p>
+			) : null}
+		</>
+	);
 	return (
 		<>
 			{rows.length === 1 ? (
@@ -262,16 +293,11 @@ function MemorySelectionBar({
 						onMerged={onMerged}
 						onApplied={onApplied}
 					/>
+					{failures}
 				</SelectionBar>
-			) : null}
-			{merge.isError && holds(merge.variables.memories) ? (
-				<p className={clsx(styles.warn)}>{merge.error.message}</p>
-			) : null}
-			{bulk.data !== undefined && holds(bulk.data.failed) ? (
-				<p className={clsx(styles.warn)}>
-					{memoriesCopy.bulkFailed(bulk.data.failed.length, bulk.data.total)}
-				</p>
-			) : null}
+			) : (
+				failures
+			)}
 			{copied}
 		</>
 	);
