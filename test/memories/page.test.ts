@@ -14,6 +14,7 @@ import {
 	serve,
 } from "../support/factory.ts";
 import {
+	appWith,
 	conflictingMemory,
 	listing,
 	listingPath,
@@ -147,6 +148,24 @@ test("one page of the memories of a repo goes to the factory with its filters an
 		expect(new URL(read?.url ?? "http://x").search).toBe(
 			"?state=suppressed&kind=lesson&text=pin&limit=20&offset=40",
 		);
+	} finally {
+		await app.stop();
+	}
+});
+
+test("a read of every match asks the factory for no page, so it gives each memory at once", async () => {
+	const requests: FactoryRequest[] = [];
+	const app = await appWith({}, requests);
+	try {
+		const list = await readJson<MemoryList>(
+			app.base,
+			"/api/memories/acme/widget?text=pin&page=all",
+		);
+		expect(list.rows).toHaveLength(3);
+		const read = requests.findLast(
+			(request) => new URL(request.url).pathname === listingPath,
+		);
+		expect(new URL(read?.url ?? "http://x").search).toBe("?text=pin");
 	} finally {
 		await app.stop();
 	}

@@ -1,4 +1,5 @@
 import { since } from "./factories-tiles.tsx";
+import { Hint } from "./hint.tsx";
 import { listDetail } from "./list-detail-styles.ts";
 import { runResultLabel } from "./terms.ts";
 import { ticketLabel } from "./ticket-key.ts";
@@ -36,7 +37,9 @@ export function ChecksTable({
 						<th className={clsx(styles.th)}>{columns.check}</th>
 						<th className={clsx(styles.th)}>{columns.kind}</th>
 						<th className={clsx(styles.th, styles.number)}>
-							{columns.passRate}
+							<Hint tip={verificationCopy.tips.passRate}>
+								{columns.passRate}
+							</Hint>
 						</th>
 						<th className={clsx(styles.th)}>{columns.last}</th>
 						<th className={clsx(styles.th)}>{columns.topFailure}</th>
@@ -125,7 +128,9 @@ export function Reasons({
 				<thead>
 					<tr>
 						<th className={clsx(styles.th)}>{columns.reason}</th>
-						<th className={clsx(styles.th, styles.number)}>{columns.items}</th>
+						<th className={clsx(styles.th, styles.number)}>
+							<Hint tip={verificationCopy.tips.rejected}>{columns.items}</Hint>
+						</th>
 					</tr>
 				</thead>
 				<tbody>

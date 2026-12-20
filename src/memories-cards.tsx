@@ -1,11 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
 import type { MouseEvent, ReactNode } from "react";
 
-import { board } from "./board-styles.ts";
 import { listDetail } from "./list-detail-styles.ts";
 import type { MemoryRow } from "./memories-page.ts";
 import { styles } from "./memories-styles.ts";
 import { memoriesCopy } from "./memories-terms.ts";
+import {
+	pressWithoutFocus,
+	type SelectMode,
+	selectModeOf,
+} from "./row-selection.ts";
+import { SelectBox } from "./selection-controls.tsx";
 import {
 	colours,
 	font,
@@ -82,9 +87,6 @@ const cardStyles = stylex.create({
 	blank: {
 		height: measure.listRow,
 	},
-	check: {
-		marginTop: space.twoXs,
-	},
 	memory: {
 		display: "block",
 		boxSizing: "border-box",
@@ -130,8 +132,6 @@ export type Picked = { repo: string; id: string };
 
 export type MemorySelection = { repo: string; ids: string[] };
 
-export type SelectMode = "toggle" | "range";
-
 export function Source({ children }: { children: string }) {
 	return <span className={clsx(cardStyles.source)}>{children}</span>;
 }
@@ -174,13 +174,11 @@ function MemoryButton({
 	onSelect: (id: string, mode: SelectMode) => void;
 }) {
 	function handleClick(event: MouseEvent<HTMLButtonElement>) {
-		if (event.shiftKey) {
-			event.preventDefault();
-			onSelect(row.id, "range");
-		} else if (event.ctrlKey || event.metaKey) {
-			onSelect(row.id, "toggle");
-		} else {
+		const mode = selectModeOf(event);
+		if (mode === null) {
 			onPick({ repo, id: row.id });
+		} else {
+			onSelect(row.id, mode);
 		}
 	}
 
@@ -189,11 +187,7 @@ function MemoryButton({
 			type="button"
 			aria-pressed={on}
 			className={clsx(cardStyles.memory)}
-			onMouseDown={(event) => {
-				if (event.shiftKey) {
-					event.preventDefault();
-				}
-			}}
+			onMouseDown={pressWithoutFocus}
 			onClick={handleClick}
 		>
 			<span className={clsx(cardStyles.meta)}>
@@ -239,12 +233,10 @@ export function MemoryList({
 							chosen && !on && cardStyles.selectedRow,
 						)}
 					>
-						<input
-							type="checkbox"
-							className={clsx(board.check, cardStyles.check)}
-							aria-label={memoriesCopy.select}
+						<SelectBox
+							label={memoriesCopy.select}
 							checked={chosen}
-							onChange={() => onSelect(row.id, "toggle")}
+							onSelect={(mode) => onSelect(row.id, mode)}
 						/>
 						<MemoryButton
 							row={row}

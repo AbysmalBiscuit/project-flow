@@ -34,7 +34,21 @@ export function spanText(ms: number): string {
 export const plural = (count: number, one: string, many: string): string =>
 	`${count} ${count === 1 ? one : many}`;
 
+export const percentileTip = {
+	p50: "Half of the visits to the stage take at most this time.",
+	p95: "95% of the visits to the stage take at most this time.",
+} as const;
+
 export const factoriesCopy = {
+	tips: {
+		...percentileTip,
+		retries: "The retries of the stage, divided by the runs that entered it.",
+		pastP95:
+			"The run is in this stage for longer than 95% of the visits to it in the last 30 days, and for at least 10 minutes.",
+		cost: "The cost of the runs that ended in the last 24 hours. The cost per merged PR divides it by the number of those runs that merged.",
+		load: "The load average of the last 5 minutes, divided by the cores. A dark mark shows the placement gate: at that load, the factory takes no new runs.",
+		iowait: "The share of the CPU time that waits for the disk.",
+	},
 	subtitle: "What runs now, what needs you, and how much room each box has.",
 	tiles: {
 		running: "Running",

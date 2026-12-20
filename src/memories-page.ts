@@ -49,15 +49,15 @@ export const memoryListing = z.object({
 /** The memories on one page of the Memories tab. */
 export const memoriesPageSize = 20;
 
-/** The filters and the page of `GET /api/memories/:owner/:name`. The page counts from 0. */
+/** The filters and the page of `GET /api/memories/:owner/:name`. The page counts from 0, and `all` reads every match. */
 export const memoryListQuery = z.object({
 	state: z.string().min(1).optional(),
 	kind: z.string().min(1).optional(),
 	text: z.string().trim().min(1).optional(),
-	page: z.coerce.number().int().min(0).default(0),
+	page: z.literal("all").or(z.coerce.number().int().min(0)).default(0),
 });
 
-/** The query of the factory listing that reads page `query.page` of `limit` memories. */
+/** The query of the factory listing that reads page `query.page` of `limit` memories. The factory gives every match to a query with no limit. */
 export function listingParams(
 	query: MemoryListQuery,
 	limit: number = memoriesPageSize,
@@ -69,8 +69,10 @@ export function listingParams(
 			params.set(key, value);
 		}
 	}
-	params.set("limit", String(limit));
-	params.set("offset", String(query.page * limit));
+	if (query.page !== "all") {
+		params.set("limit", String(limit));
+		params.set("offset", String(query.page * limit));
+	}
 	return params;
 }
 

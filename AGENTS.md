@@ -66,6 +66,7 @@ test/
     checkouts.ts     temporary git checkouts and devkit worktrees
     linear.ts        recorded Linear answers: issues, the Linear fake
     factory.ts       hub and daemon fakes
+    limits.ts        short time limits and slow answers
     reads.ts         API reads that wait for a state: overview, settings, events
     states.ts        the default states of a fresh configuration file
   fixtures/

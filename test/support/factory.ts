@@ -56,7 +56,12 @@ export type Answers = Record<string, unknown>;
 
 function isAnswerFunction(
 	value: unknown,
-): value is (url: URL, method: string, body?: string) => unknown {
+): value is (
+	url: URL,
+	method: string,
+	body?: string,
+	signal?: AbortSignal | null,
+) => unknown {
 	return typeof value === "function";
 }
 
@@ -168,6 +173,7 @@ export function factoryFetch(
 					url,
 					init?.method ?? "GET",
 					typeof init?.body === "string" ? init.body : undefined,
+					init?.signal,
 				)
 			: answer);
 		if (body instanceof EventFeed) {

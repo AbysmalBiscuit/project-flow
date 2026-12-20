@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
 	MemoryCorrectionRequest,
 	MemoryHistoryAnswer,
+	MemoryListQuery,
 	MemoryStance,
 	MemorySynthesisAnswer,
 	MergeBody,
@@ -33,15 +34,33 @@ async function postMemory(
 
 function useStoreMemoryAnswer(repo: string) {
 	const queries = useQueryClient();
-	return (answer: MemoryHistoryAnswer) => {
-		if (answer.memory !== null) {
-			queries.setQueryData(
-				pageQuery.memory(repo, answer.memory.id).queryKey,
-				answer,
-			);
+	return (...answers: MemoryHistoryAnswer[]) => {
+		for (const answer of answers) {
+			if (answer.memory !== null) {
+				queries.setQueryData(
+					pageQuery.memory(repo, answer.memory.id).queryKey,
+					answer,
+				);
+			}
 		}
 		void queries.invalidateQueries({ queryKey: ["memories"] });
 	};
+}
+
+/** Reads every memory that matches the filters, on every page. */
+export function useEveryMemory(repo: string) {
+	const queries = useQueryClient();
+	return useMutation({
+		mutationFn: async (filters: Omit<MemoryListQuery, "page">) => {
+			const list = await queries.fetchQuery(
+				pageQuery.memoryList(repo, { ...filters, page: "all" }),
+			);
+			if (list.unreachable || list.notServed) {
+				throw new Error(memoriesCopy.selectAllFailed);
+			}
+			return list.rows;
+		},
+	});
 }
 
 export function useMemoryVote(repo: string, memoryId: string) {
@@ -53,7 +72,7 @@ export function useMemoryVote(repo: string, memoryId: string) {
 				{ stance },
 				memoriesCopy.voteFailed,
 			),
-		onSuccess: storeAnswer,
+		onSuccess: (answer) => storeAnswer(answer),
 	});
 }
 
@@ -68,7 +87,7 @@ export function useMemoryCorrection(repo: string, memoryId: string) {
 					: {},
 				memoriesCopy.correctionFailed,
 			),
-		onSuccess: storeAnswer,
+		onSuccess: (answer) => storeAnswer(answer),
 	});
 }
 
@@ -77,7 +96,7 @@ export type MemoryBulkAction =
 	| { kind: "vote"; stance: MemoryStance }
 	| { kind: "correct"; correction: "suppress" | "restore" };
 
-/** Applies one action to several memories, and fails with a count when some do not reach the factory. */
+/** Applies one action to several memories, and gives the ids that it did not apply to. */
 export function useMemoryBulk(repo: string) {
 	const storeAnswer = useStoreMemoryAnswer(repo);
 	return useMutation({
@@ -103,15 +122,15 @@ export function useMemoryBulk(repo: string) {
 							),
 				),
 			);
-			for (const result of results) {
-				if (result.status === "fulfilled") {
-					storeAnswer(result.value);
-				}
-			}
-			const failed = results.filter((result) => result.status === "rejected");
-			if (failed.length > 0) {
-				throw new Error(memoriesCopy.bulkFailed(failed.length, ids.length));
-			}
+			storeAnswer(
+				...results.flatMap((result) =>
+					result.status === "fulfilled" ? [result.value] : [],
+				),
+			);
+			return {
+				failed: ids.filter((_, index) => results[index]?.status === "rejected"),
+				total: ids.length,
+			};
 		},
 	});
 }
@@ -147,7 +166,7 @@ export function useMemoryMerge(repo: string) {
 				merge,
 				memoriesCopy.mergeFailed,
 			),
-		onSuccess: storeAnswer,
+		onSuccess: (answer) => storeAnswer(answer),
 	});
 }
 

@@ -1,6 +1,7 @@
 import type * as stylex from "@stylexjs/stylex";
 
 import { textControl } from "./control-styles.ts";
+import { Hint } from "./hint.tsx";
 import { listDetail } from "./list-detail-styles.ts";
 import { retroPagePath } from "./page-links.ts";
 import type { RetroRow } from "./retros-page.ts";
@@ -30,22 +31,28 @@ export function RunsTable({
 	if (runs.length === 0) {
 		return <p className={clsx(styles.empty)}>{empty}</p>;
 	}
-	const { columns } = retrosCopy;
+	const { columns, tips } = retrosCopy;
 	return (
 		<div className={clsx(styles.scroll)}>
 			<table className={clsx(styles.table)}>
 				<thead>
 					<tr>
 						<th className={clsx(styles.th)}>{columns.ticket}</th>
-						<th className={clsx(styles.th)}>{columns.smoothness}</th>
+						<th className={clsx(styles.th)}>
+							<Hint tip={tips.smoothness}>{columns.smoothness}</Hint>
+						</th>
 						<th className={clsx(styles.th, styles.number)}>
 							{columns.duration}
 						</th>
-						<th className={clsx(styles.th, styles.number)}>{columns.rounds}</th>
 						<th className={clsx(styles.th, styles.number)}>
-							{columns.friction}
+							<Hint tip={tips.rounds}>{columns.rounds}</Hint>
 						</th>
-						<th className={clsx(styles.th, styles.number)}>{columns.lost}</th>
+						<th className={clsx(styles.th, styles.number)}>
+							<Hint tip={tips.friction}>{columns.friction}</Hint>
+						</th>
+						<th className={clsx(styles.th, styles.number)}>
+							<Hint tip={tips.lost}>{columns.lost}</Hint>
+						</th>
 						<th className={clsx(styles.th, styles.number)}>{columns.cost}</th>
 					</tr>
 				</thead>

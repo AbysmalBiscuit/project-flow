@@ -4,7 +4,8 @@ import {
 	batchesMoved,
 	type BatchVerdicts,
 	type CorrectionBody,
-	type MergeDecision,
+	type MergeDecisions,
+	mergesDecided,
 } from "./expertise-page.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
 import { pageQuery } from "./queries-page.ts";
@@ -39,18 +40,20 @@ export function useBatchVerdicts() {
 			batchesMoved.parse(
 				await postExpertise("/api/expertise/batches", { verdicts }),
 			).batches,
-		onSuccess: readAgain,
+		// The calls before a failed one moved their batches.
+		onSettled: readAgain,
 	});
 }
 
-export function useMergeDecision(mergeId: string) {
+/** Confirm or reject merge proposals, in one call: why each proposal has no decision, or null. */
+export function useMergeDecisions() {
 	const readAgain = useReadAgain();
 	return useMutation({
-		mutationFn: (decision: MergeDecision) =>
-			postExpertise(`/api/expertise/merges/${encodeURIComponent(mergeId)}`, {
-				decision,
-			}),
-		onSuccess: readAgain,
+		mutationFn: async (decisions: MergeDecisions) =>
+			mergesDecided.parse(
+				await postExpertise("/api/expertise/merges", { decisions }),
+			).merges,
+		onSettled: readAgain,
 	});
 }
 

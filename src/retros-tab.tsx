@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "./button.tsx";
 import { PageSizePicker, usePaged } from "./factories-paging.tsx";
 import { defaultPageSize, type PageSize } from "./factories-view.ts";
+import { Hint } from "./hint.tsx";
 import { listDetail } from "./list-detail-styles.ts";
 import { PageLoading } from "./loading.tsx";
 import { retroPagePath } from "./page-links.ts";
@@ -112,6 +113,7 @@ export function Page() {
 			label: retrosCopy.summary.smooth,
 			value: `${Math.round(divide(smoothCount, runs.length) * 100)}%`,
 			note: retrosCopy.summaryNote.smooth(smoothCount, runs.length),
+			tip: retrosCopy.tips.smoothness,
 		},
 		{
 			label: retrosCopy.summary.median,
@@ -122,6 +124,7 @@ export function Page() {
 			label: retrosCopy.summary.lost,
 			value: span(sum(runs.map((run) => run.timeLostS))),
 			note: retrosCopy.summaryNote.lost,
+			tip: retrosCopy.tips.lost,
 		},
 		{
 			label: retrosCopy.summary.cost,
@@ -145,9 +148,11 @@ export function Page() {
 			) : (
 				<>
 					<div className={clsx(styles.grid, styles.tiles)}>
-						{tiles.map(({ label, value, note }) => (
+						{tiles.map(({ label, value, note, tip }) => (
 							<div key={label}>
-								<div className={clsx(styles.kicker)}>{label}</div>
+								<div className={clsx(styles.kicker)}>
+									{tip === undefined ? label : <Hint tip={tip}>{label}</Hint>}
+								</div>
 								<div className={clsx(styles.tileValue)}>{value}</div>
 								<p className={clsx(styles.note)}>{note}</p>
 							</div>

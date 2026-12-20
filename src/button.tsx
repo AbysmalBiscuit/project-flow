@@ -1,10 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import {
 	ArrowDown,
+	ArrowLeftRight,
 	ArrowUp,
 	ArrowUpDown,
 	Bell,
 	Check,
+	ChevronDown,
 	ChevronLeft,
 	ChevronRight,
 	Copy,
@@ -31,11 +33,13 @@ import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
 
 const icons = {
+	swap: ArrowLeftRight,
 	"arrow-down": ArrowDown,
 	"arrow-up": ArrowUp,
 	"arrow-up-down": ArrowUpDown,
 	bell: Bell,
 	check: Check,
+	"chevron-down": ChevronDown,
 	"chevron-left": ChevronLeft,
 	"chevron-right": ChevronRight,
 	copy: Copy,

@@ -28,7 +28,11 @@ export const memoriesCopy = {
 	pick: "Pick a memory to see its history.",
 	voteFailed: "The vote did not reach the factory.",
 	correctionFailed: "The correction did not reach the factory.",
-	mergeFailed: "The merge did not reach the factory.",
+	mergeFailed:
+		"The factory did not answer the merge. It may still apply the merge.",
+	merging: "The factory merges the memories...",
+	notMergeable: (count: number, total: number): string =>
+		`A merge takes only lessons that are not suppressed or superseded. ${count} of the ${total} selected memories cannot merge.`,
 	supersede: "Supersede",
 	supersedeTip:
 		"Replace this memory with a new one, with evidence that its claim is wrong.",
@@ -81,6 +85,20 @@ export const memoriesCopy = {
 		superseded: "Superseded",
 		merges: "Suggested merges",
 	},
+	tabTips: {
+		all: undefined,
+		conflicting:
+			"Verified memories that a newer memory replaces, while the newer memory is not verified yet.",
+		unverified: "Memories that no evidence supports yet.",
+		verified:
+			"Memories that evidence supports. A vote for a memory is evidence.",
+		suppressed:
+			"Memories that a person or workcell took out of search. A restore brings them back.",
+		superseded: "Memories that a newer memory replaced.",
+		merges: undefined,
+	},
+	/** The heads of the table that a copy of the selected memories gives. */
+	copyColumns: ["Id", "Kind", "State", "Votes", "Memory"],
 	repos: "Repos",
 	filterRepos: "Filter repos",
 	hasConflicts: "Has conflicts",
@@ -98,8 +116,6 @@ export const memoriesCopy = {
 	search: "Search memory text",
 	allKinds: "All kinds",
 	noMatch: "No memory matches.",
-	selected: (count: number): string => `${count} selected`,
-	clear: "Clear",
 	bulkVoteForTip: "Vote that each selected memory is right.",
 	bulkVoteAgainstTip: "Vote that each selected memory is wrong.",
 	bulkSuppress: (count: number): string => `Suppress ${count}`,
@@ -114,6 +130,8 @@ export const memoriesCopy = {
 	bulkRestoreBody: "The memories come back into search, unverified.",
 	bulkFailed: (failed: number, total: number): string =>
 		`${failed} of ${total} memories did not reach the factory.`,
+	selectAllTip: "Select every memory that matches, on every page.",
+	selectAllFailed: "The factory did not give every memory.",
 	addMore: "Add more with Ctrl click or Shift click.",
 	findMerges: "Find suggested merges",
 	findAgain: "Check again",

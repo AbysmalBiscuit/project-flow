@@ -2,7 +2,13 @@ import type { z } from "zod";
 
 import type { Factory } from "./configuration.ts";
 import type { FactoryRun } from "./domain.ts";
-import { body, NotServed, reader, Unreachable } from "./factory-http.ts";
+import {
+	body,
+	factoryRequestLimitMs,
+	NotServed,
+	reader,
+	Unreachable,
+} from "./factory-http.ts";
 import { levSender, reasonOf } from "./factory-run-actions.ts";
 import type { HistoryAnswer } from "./factory-run-history.ts";
 import type { ReadRun, StatusRows } from "./factory-run-rows.ts";
@@ -22,6 +28,9 @@ import {
 } from "./memories-page.ts";
 import type { StartedJob } from "./ports.ts";
 
+/** The limit of a merge, whose memories a daemon reads one after the other, and of a listing with no page. */
+const longLimitMs = 180_000;
+
 /** The memory reads, the vote and the corrections of a repo, on the factory whose row gives the newest run of the repo its status. */
 export function factoryMemoryReader(deps: {
 	fetchImpl: Fetch;
@@ -39,6 +48,7 @@ export function factoryMemoryReader(deps: {
 		repo: string,
 		path: string,
 		schema: z.ZodType<T>,
+		limitMs = factoryRequestLimitMs,
 	): Promise<HistoryAnswer<T>> => {
 		const url = factoryOf(repo);
 		if (url === undefined) {
@@ -46,7 +56,7 @@ export function factoryMemoryReader(deps: {
 		}
 		try {
 			return await body(
-				await reader(deps.fetchImpl, url, deps.signal)(path),
+				await reader(deps.fetchImpl, url, deps.signal, limitMs)(path),
 				schema,
 			);
 		} catch (error) {
@@ -66,6 +76,7 @@ export function factoryMemoryReader(deps: {
 		json: unknown,
 		refusal: string,
 		schema: z.ZodType<T>,
+		limitMs = factoryRequestLimitMs,
 	): Promise<T | "not served" | { refused: string } | null> => {
 		const url = factoryOf(repo);
 		if (url === undefined) {
@@ -76,6 +87,7 @@ export function factoryMemoryReader(deps: {
 				deps.fetchImpl,
 				url,
 				deps.signal,
+				limitMs,
 			)(path, { json });
 			if (!response.ok) {
 				const reason = await reasonOf(response);
@@ -129,7 +141,12 @@ export function factoryMemoryReader(deps: {
 			repo: string,
 			params: URLSearchParams,
 		): Promise<HistoryAnswer<MemoryListing>> =>
-			answer(repo, `${repoPath(repo)}/memories/all?${params}`, memoryListing),
+			answer(
+				repo,
+				`${repoPath(repo)}/memories/all?${params}`,
+				memoryListing,
+				params.has("limit") ? factoryRequestLimitMs : longLimitMs,
+			),
 		/** `GET /repos/{owner}/{name}/memories/{id}` of the factory that reports the repo. */
 		memory: (
 			repo: string,
@@ -215,6 +232,7 @@ export function factoryMemoryReader(deps: {
 				{ text: merge.text, author: levSender, memories: merge.memories },
 				"the factory refused the merge",
 				memoryHistory,
+				longLimitMs,
 			),
 	};
 }

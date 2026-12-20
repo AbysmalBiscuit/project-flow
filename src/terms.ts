@@ -230,6 +230,15 @@ export const steerFailed = "Steer failed";
 
 export const toastCloseLabel = "Close message";
 export const reloadLabel = "Reload";
+
+export const selectionCopy = {
+	selected: (count: number): string => `${count} selected`,
+	clear: "Clear",
+	all: "Select every row",
+	selectAll: (count: number): string => `Select all ${count}`,
+	open: "Show the details",
+	close: "Hide the details",
+};
 export const restartedMessage =
 	"Project Flow restarted. Reload to get the new version.";
 

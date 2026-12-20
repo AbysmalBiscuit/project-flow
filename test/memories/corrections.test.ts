@@ -12,6 +12,7 @@ import {
 	hubUrl,
 	serve,
 } from "../support/factory.ts";
+import { answerAfter, shortLimits } from "../support/limits.ts";
 import {
 	conflictingMemory,
 	listing,
@@ -372,6 +373,32 @@ test("a daemon 404 or 502 that names a reason gives the reason of the daemon", a
 			error: "the central store did not take memory mem-new",
 		});
 	} finally {
+		await app.stop();
+	}
+});
+
+test("a merge waits for a daemon that takes longer than the limit of a factory request", async () => {
+	const app = await serveWith(
+		{
+			"/repos/acme/widget/memories/merges": (
+				_url: URL,
+				_method: string,
+				_body?: string,
+				signal?: AbortSignal | null,
+			) => answerAfter(60, newHistory, signal),
+		},
+		[],
+	);
+	await pageWhere(app.base, (found) => found.repos.length > 0);
+	const limits = shortLimits();
+	try {
+		const response = await post(app.base, "/api/memories/acme/widget/merges", {
+			memories: ["mem-verified", "mem-unverified"],
+			text: "Run the tests with the printed seed",
+		});
+		expect(response.status).toBe(200);
+	} finally {
+		limits.mockRestore();
 		await app.stop();
 	}
 });

@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
 import { spanText } from "./factories-terms.ts";
+import { Hint } from "./hint.tsx";
 import { listDetail } from "./list-detail-styles.ts";
 import {
 	colours,
@@ -107,7 +108,7 @@ export function VersionsTable({
 	if (rows.length === 0) {
 		return <p className={clsx(styles.empty)}>{workflowsCopy.noMatch}</p>;
 	}
-	const { columns, stats } = workflowsCopy;
+	const { columns, stats, tips } = workflowsCopy;
 	return (
 		<div className={clsx(styles.scroll)}>
 			<table className={clsx(styles.table)}>
@@ -119,10 +120,16 @@ export function VersionsTable({
 						<th className={clsx(styles.th)}>{columns.lastRun}</th>
 						<th className={clsx(styles.th, styles.number)}>{columns.runs}</th>
 						<th className={clsx(styles.th, styles.number)}>
-							{reading ? stats.mergedReading : columns.merged}
+							<Hint tip={tips.merged}>
+								{reading ? stats.mergedReading : columns.merged}
+							</Hint>
 						</th>
-						<th className={clsx(styles.th, styles.number)}>{columns.median}</th>
-						<th className={clsx(styles.th, styles.number)}>{columns.perRun}</th>
+						<th className={clsx(styles.th, styles.number)}>
+							<Hint tip={tips.median}>{columns.median}</Hint>
+						</th>
+						<th className={clsx(styles.th, styles.number)}>
+							<Hint tip={tips.perRun}>{columns.perRun}</Hint>
+						</th>
 					</tr>
 				</thead>
 				<tbody>

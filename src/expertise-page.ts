@@ -103,11 +103,37 @@ export const batchesMoved = z.object({ batches: z.array(batchMove) });
 /** What Lev decides on a merge proposal. */
 export const mergeDecision = z.enum(["confirm", "reject"]);
 
-/** The body of `POST /api/expertise/merges/:id`. */
-export const mergeDecisionBody = z.object({ decision: mergeDecision });
+const mergeId = z.string().min(1);
+
+/** The body of `POST /api/expertise/merges`: each merge proposal with its decision. A confirm with `kept` keeps that topic of the proposal, and one without it keeps the topic that the proposal keeps. */
+export const mergeDecisions = z.strictObject({
+	decisions: z
+		.array(
+			z.discriminatedUnion("decision", [
+				z.strictObject({
+					id: mergeId,
+					decision: z.literal("confirm"),
+					kept: z.string().min(1).optional(),
+				}),
+				z.strictObject({ id: mergeId, decision: z.literal("reject") }),
+			]),
+		)
+		.min(1),
+});
+
+export type MergeDecisions = z.infer<typeof mergeDecisions>["decisions"];
+
+/** The answer of `POST /api/expertise/merges`: for each proposal, in the order of the call, why it has no decision, or null when the factory took the decision. */
+export const mergesDecided = z.object({
+	merges: z.array(z.object({ id: z.string(), error: z.string().nullable() })),
+});
 
 export type BatchVerdict = z.infer<typeof batchVerdict>;
 export type MergeDecision = z.infer<typeof mergeDecision>;
+export type MergeVerdict = {
+	decision: MergeDecision;
+	kept?: string | undefined;
+};
 
 export type ExpertPerson = {
 	id: string;
@@ -231,9 +257,9 @@ export type ExpertisePage = ExpertiseContent & {
 	author: string | null;
 };
 
-/** A write to the factory: the reason of a refusal, "not served", null when no factory answered, or the answer. */
+/** A write to the factory: the reason of a refusal, "not served", "timed out" when the factory may still apply the write, null when no factory answered, or the answer. */
 export type ExpertiseWriteResult<T> =
-	{ done: T } | "not served" | { refused: string } | null;
+	{ done: T } | "not served" | "timed out" | { refused: string } | null;
 
 /** The relations that an assertion names, as the daemon spells them. */
 export const assertionRelation = z.enum([

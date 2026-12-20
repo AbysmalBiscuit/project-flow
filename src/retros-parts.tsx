@@ -2,6 +2,7 @@ import type * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 
 import { factoriesCopy, spanText } from "./factories-terms.ts";
+import { Hint } from "./hint.tsx";
 import type { RetroDetail, RetrosPage, Smoothness } from "./retros-page.ts";
 import { styles } from "./retros-styles.ts";
 import { costLabel } from "./run-terms.ts";
@@ -76,17 +77,27 @@ export function Card({
 
 export function Tiles({ retro }: { retro: RetroDetail }) {
 	const tiles = [
-		[retrosCopy.tiles.duration, span(retro.durationS)],
-		[retrosCopy.tiles.cost, costLabel(retro.costUsd)],
-		[retrosCopy.tiles.rounds, String(retro.rounds)],
-		[retrosCopy.tiles.retries, String(retro.retries)],
-		[retrosCopy.tiles.lost, lost(retro.timeLostS)],
-	] as const;
+		{ label: retrosCopy.tiles.duration, value: span(retro.durationS) },
+		{ label: retrosCopy.tiles.cost, value: costLabel(retro.costUsd) },
+		{
+			label: retrosCopy.tiles.rounds,
+			value: String(retro.rounds),
+			tip: retrosCopy.tips.rounds,
+		},
+		{ label: retrosCopy.tiles.retries, value: String(retro.retries) },
+		{
+			label: retrosCopy.tiles.lost,
+			value: lost(retro.timeLostS),
+			tip: retrosCopy.tips.lost,
+		},
+	];
 	return (
 		<div className={clsx(styles.grid, styles.tiles)}>
-			{tiles.map(([label, value]) => (
+			{tiles.map(({ label, value, tip }) => (
 				<div key={label}>
-					<div className={clsx(styles.kicker)}>{label}</div>
+					<div className={clsx(styles.kicker)}>
+						{tip === undefined ? label : <Hint tip={tip}>{label}</Hint>}
+					</div>
 					<div className={clsx(styles.tileValue)}>{value}</div>
 				</div>
 			))}

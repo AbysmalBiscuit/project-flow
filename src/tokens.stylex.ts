@@ -412,6 +412,7 @@ export const measure = stylex.defineVars({
 	// The legend takes at most half the pane width.
 	legendCap: `calc(50cqw - 2 * ${space.sm})`,
 	tip: "16rem",
+	hint: "min(20rem, calc(100vw - 1rem))",
 	// chipRow holds one type.small chip line with space.twoXs padding.
 	chipRow: "1.7rem",
 	picker: "13rem",

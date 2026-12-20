@@ -44,6 +44,11 @@ export const styles = stylex.create({
 		flexDirection: "column",
 		gap: space.lg,
 	},
+	into: {
+		display: "flex",
+		gap: space.xs,
+		alignItems: "center",
+	},
 	tools: {
 		display: "flex",
 		gap: space.sm,
@@ -138,32 +143,5 @@ export const styles = stylex.create({
 		margin: 0,
 		color: colours.ink,
 		fontSize: type.menu,
-	},
-	actions: {
-		display: "flex",
-		gap: space.sm,
-	},
-	cardActions: {
-		display: "flex",
-		gap: space.sm,
-		marginTop: space.md,
-	},
-	table: {
-		width: "100%",
-		borderCollapse: "collapse",
-		fontSize: type.small,
-	},
-	cell: {
-		padding: `${space.xs} ${space.sm} ${space.xs} 0`,
-		borderBottomWidth: measure.hairline,
-		borderBottomStyle: "solid",
-		borderBottomColor: colours.line,
-		textAlign: "left",
-		verticalAlign: "top",
-		overflowWrap: "anywhere",
-	},
-	head: {
-		color: colours.inkSoft,
-		fontWeight: type.regular,
 	},
 });

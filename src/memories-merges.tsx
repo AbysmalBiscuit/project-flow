@@ -2,12 +2,13 @@ import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
 
 import { Button } from "./button.tsx";
-import { MemoryList, type Picked, type SelectMode } from "./memories-cards.tsx";
+import { MemoryList, type Picked } from "./memories-cards.tsx";
 import type { MemoryReviewAnswer, MemoryRow } from "./memories-page.ts";
 import { styles } from "./memories-styles.ts";
 import { memoriesCopy } from "./memories-terms.ts";
 import { useMemoryReviewStart } from "./queries-memories.ts";
 import { pageQuery } from "./queries-page.ts";
+import type { SelectMode } from "./row-selection.ts";
 import { stateTones } from "./state-tone.ts";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
 import { cards } from "./ui-styles.ts";

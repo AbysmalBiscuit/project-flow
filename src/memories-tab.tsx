@@ -102,21 +102,14 @@ function MemoriesBody({
 
 	const onSelect = (ids: readonly string[], mode: "toggle" | "add") => {
 		if (current === null) return;
-		const base = selected.repo === current ? selected.ids : [];
-		if (mode === "toggle") {
-			const [id] = ids;
-			if (id === undefined) return;
-			setSelected({
-				repo: current,
-				ids: base.includes(id)
-					? base.filter((known) => known !== id)
-					: [...base, id],
-			});
-			return;
-		}
-		setSelected({
-			repo: current,
-			ids: [...base, ...ids.filter((id) => !base.includes(id))],
+		setSelected((now) => {
+			const base = new Set(now.repo === current ? now.ids : []);
+			for (const id of ids) {
+				if (mode === "add" || !base.delete(id)) {
+					base.add(id);
+				}
+			}
+			return { repo: current, ids: [...base] };
 		});
 	};
 
@@ -125,6 +118,12 @@ function MemoriesBody({
 		setSelected(noSelection);
 		setPicked({ repo: current, id });
 	};
+
+	const onApplied = (ids: readonly string[]) =>
+		setSelected((now) => ({
+			...now,
+			ids: now.ids.filter((id) => !ids.includes(id)),
+		}));
 
 	return (
 		<PageFrame
@@ -147,6 +146,7 @@ function MemoriesBody({
 						onSelect={onSelect}
 						onClear={clear}
 						onMerged={onMerged}
+						onApplied={onApplied}
 					/>
 				)}
 				<div className={clsx(listDetail.sticky)}>

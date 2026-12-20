@@ -35,6 +35,7 @@ import {
 	topLevelOf,
 	withLeftOff,
 } from "./expertise-view-common.tsx";
+import { Hint } from "./hint.tsx";
 import { clsx } from "./ui.ts";
 
 /** The people that the topic graph draws for each topic. */
@@ -59,7 +60,7 @@ function TopicsLegend({ withPeople }: { withPeople: boolean }) {
 			<p className={clsx(board.legendNote, board.legendEdge)}>
 				<LegendSample shape="topic" />
 				<LegendSample shape="topicLarge" />
-				{legend.summed}
+				<Hint tip={expertiseCopy.scoreTip}>{legend.summed}</Hint>
 			</p>
 			<p className={clsx(board.legendNote, board.legendEdge)}>
 				<LegendSample shape="dashed" />

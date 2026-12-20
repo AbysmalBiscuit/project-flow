@@ -76,4 +76,6 @@ export type Column<K extends string> = {
 	key: K;
 	label: string;
 	number?: boolean;
+	/** What the values of the column mean. The head shows it in a tooltip. */
+	tip?: string;
 };

@@ -64,6 +64,31 @@ export const shortcuts = {
 		label: "Clear the node selection",
 		combo: { code: "Escape" },
 	},
+	selectReviewRow: {
+		group: "Expertise",
+		label: "Add or remove a topic merge or a batch from the selection",
+		keys: ["Ctrl", "Click"],
+	},
+	selectReviewRange: {
+		group: "Expertise",
+		label: "Select the rows between the last pick and this one",
+		keys: ["Shift", "Click"],
+	},
+	selectAllReviewRows: {
+		group: "Expertise",
+		label: "Select every topic merge, or every batch while one is selected",
+		combo: { code: "KeyA", ctrl: true },
+	},
+	copyReviewRows: {
+		group: "Expertise",
+		label: "Copy the selected rows as a Markdown table",
+		keys: ["Ctrl", "C"],
+	},
+	clearReviewSelection: {
+		group: "Expertise",
+		label: "Clear the review selection",
+		combo: { code: "Escape" },
+	},
 	openRun: {
 		group: "Graph",
 		label: "Open the latest run of a ticket",
@@ -113,6 +138,16 @@ export const shortcuts = {
 		group: "Memories",
 		label: "Select the memories between the last pick and this one",
 		keys: ["Shift", "Click"],
+	},
+	selectAllMemories: {
+		group: "Memories",
+		label: "Select every memory that matches, on every page",
+		combo: { code: "KeyA", ctrl: true },
+	},
+	copyMemories: {
+		group: "Memories",
+		label: "Copy the selected memories as a Markdown table",
+		keys: ["Ctrl", "C"],
 	},
 	clearMemorySelection: {
 		group: "Memories",
@@ -164,7 +199,7 @@ export function matchesShortcut(event: KeyboardEvent, id: ShortcutId): boolean {
 	);
 }
 
-/** Runs `run` on the window key press of a shortcut while `enabled`. Skips text boxes unless the shortcut allows them. */
+/** Runs `run` on the window key press of a shortcut while `enabled`. Skips text boxes unless the shortcut allows them. An open modal dialog stops every shortcut, so the page behind it stays as it is. */
 export function useShortcut(
 	id: ShortcutId,
 	run: () => void,
@@ -180,6 +215,7 @@ export function useShortcut(
 			if (event.defaultPrevented) return;
 			if (!shortcut.inTextBox && isTextBox(event.target)) return;
 			if (event.code === "Escape" && menuOwnsEscape()) return;
+			if (document.querySelector("dialog:modal") !== null) return;
 			event.preventDefault();
 			runRef.current();
 		};

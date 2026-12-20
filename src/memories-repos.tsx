@@ -4,14 +4,10 @@ import { useDeferredValue, useRef, useState } from "react";
 
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
+import { markdownTable, useCopyRows } from "./copy-rows.ts";
 import { Dropdown, type DropdownChoice } from "./dropdown.tsx";
-import {
-	Card,
-	MemoryList,
-	type Picked,
-	type SelectMode,
-	Source,
-} from "./memories-cards.tsx";
+import { useHint } from "./hint.tsx";
+import { Card, MemoryList, type Picked, Source } from "./memories-cards.tsx";
 import { MergeDialog } from "./memories-merge-dialog.tsx";
 import { SuggestedMerges } from "./memories-merges.tsx";
 import {
@@ -25,10 +21,19 @@ import { memoryKinds, type MemoryTab, memoryTabs } from "./memories-view.ts";
 import { Pager } from "./pager.tsx";
 import {
 	type MemoryBulkAction,
+	useEveryMemory,
 	useMemoryBulk,
 	useMemoryMerge,
 } from "./queries-memories.ts";
 import { pageQuery } from "./queries-page.ts";
+import {
+	pressWithoutFocus,
+	rowsBetween,
+	type SelectMode,
+} from "./row-selection.ts";
+import { SelectionBar } from "./selection-controls.tsx";
+import { useShortcut } from "./shortcuts.ts";
+import { selectionCopy } from "./terms.ts";
 import { TextInput } from "./text-input.tsx";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
 import { clsx } from "./ui.ts";
@@ -70,6 +75,10 @@ const repoStyles = stylex.create({
 	search: {
 		flexGrow: 1,
 	},
+	barLine: {
+		flexBasis: "100%",
+		margin: 0,
+	},
 	softBar: {
 		display: "flex",
 		flexWrap: "wrap",
@@ -82,20 +91,6 @@ const repoStyles = stylex.create({
 		color: colours.inkSoft,
 		fontSize: type.small,
 	},
-	stickyBar: {
-		position: "sticky",
-		bottom: 0,
-		display: "flex",
-		flexWrap: "wrap",
-		alignItems: "center",
-		gap: space.sm,
-		marginTop: space.md,
-		padding: `${space.xs} ${space.sm}`,
-		borderRadius: radius.md,
-		backgroundColor: colours.chip,
-		color: colours.chipInk,
-		fontSize: type.small,
-	},
 });
 
 const kindChoices: DropdownChoice[] = [
@@ -106,14 +101,18 @@ const kindChoices: DropdownChoice[] = [
 function SelectionActions({
 	repo,
 	rows,
+	merge,
+	bulk,
 	onMerged,
+	onApplied,
 }: {
 	repo: string;
 	rows: readonly MemoryRow[];
+	merge: ReturnType<typeof useMemoryMerge>;
+	bulk: ReturnType<typeof useMemoryBulk>;
 	onMerged: (id: string) => void;
+	onApplied: (ids: readonly string[]) => void;
 }) {
-	const merge = useMemoryMerge(repo);
-	const bulk = useMemoryBulk(repo);
 	const [dialog, setDialog] = useState<"merge" | "suppress" | "restore" | null>(
 		null,
 	);
@@ -124,9 +123,18 @@ function SelectionActions({
 	const suppressed = rows
 		.filter((row) => row.state === "suppressed")
 		.map((row) => row.id);
+	const notMergeable = rows.filter(
+		(row) => row.kind !== "lesson" || !inSearch.includes(row.id),
+	).length;
 	const busy = merge.isPending || bulk.isPending;
 	const apply = (targets: readonly string[], action: MemoryBulkAction) =>
-		bulk.mutate({ ids: targets, action });
+		bulk.mutate(
+			{ ids: targets, action },
+			{
+				onSuccess: ({ failed }) =>
+					onApplied(ids.filter((id) => !failed.includes(id))),
+			},
+		);
 	const closeDialog = () => setDialog(null);
 	const dialogId = `memory-selection-dialog-${repo.replaceAll("/", "-")}`;
 	return (
@@ -163,15 +171,19 @@ function SelectionActions({
 				<Button
 					label={memoriesCopy.merge(ids.length)}
 					tooltip={memoriesCopy.mergeTip}
-					disabled={busy}
+					disabled={busy || notMergeable > 0}
 					onClick={() => setDialog("merge")}
 				/>
 			</div>
-			{merge.isError ? (
-				<p className={clsx(styles.warn)}>{merge.error.message}</p>
+			{notMergeable > 0 ? (
+				<p className={clsx(repoStyles.barLine)}>
+					{memoriesCopy.notMergeable(notMergeable, ids.length)}
+				</p>
 			) : null}
-			{bulk.isError ? (
-				<p className={clsx(styles.warn)}>{bulk.error.message}</p>
+			{merge.isPending ? (
+				<p role="status" className={clsx(repoStyles.barLine)}>
+					{memoriesCopy.merging}
+				</p>
 			) : null}
 			{dialog === "merge" ? (
 				<MergeDialog
@@ -184,6 +196,7 @@ function SelectionActions({
 							{ memories: [...memories], text },
 							{
 								onSuccess: (answer) => {
+									onApplied(ids);
 									if (answer.memory !== null) {
 										onMerged(answer.memory.id);
 									}
@@ -221,6 +234,111 @@ function SelectionActions({
 	);
 }
 
+/** The size of the selection, the actions on two or more memories, and the failure of the last action while the selection still holds a memory that it missed. */
+function MemorySelectionBar({
+	repo,
+	rows,
+	onClear,
+	onMerged,
+	onApplied,
+}: {
+	repo: string;
+	rows: readonly MemoryRow[];
+	onClear: () => void;
+	onMerged: (id: string) => void;
+	onApplied: (ids: readonly string[]) => void;
+}) {
+	const merge = useMemoryMerge(repo);
+	const bulk = useMemoryBulk(repo);
+	const copied = useCopyRows(
+		() =>
+			markdownTable(
+				memoriesCopy.copyColumns,
+				rows.map((row) => [
+					row.id,
+					row.kind,
+					row.state,
+					memoriesCopy.votes(row.votesFor, row.votesAgainst),
+					row.text,
+				]),
+			),
+		rows.length > 0,
+	);
+	const holds = (ids: readonly string[] | undefined) =>
+		rows.some((row) => ids?.includes(row.id) === true);
+	const failures = (
+		<>
+			{merge.isError && holds(merge.variables.memories) ? (
+				<p className={clsx(styles.warn, repoStyles.barLine)}>
+					{merge.error.message}
+				</p>
+			) : null}
+			{bulk.data !== undefined && holds(bulk.data.failed) ? (
+				<p className={clsx(styles.warn, repoStyles.barLine)}>
+					{memoriesCopy.bulkFailed(bulk.data.failed.length, bulk.data.total)}
+				</p>
+			) : null}
+		</>
+	);
+	return (
+		<>
+			{rows.length === 1 ? (
+				<div className={clsx(repoStyles.softBar)}>
+					<span>{selectionCopy.selected(1)}</span>
+					<span>{memoriesCopy.addMore}</span>
+					<Button label={selectionCopy.clear} tone="quiet" onClick={onClear} />
+				</div>
+			) : null}
+			{rows.length >= 2 ? (
+				<SelectionBar count={rows.length} onClear={onClear}>
+					<SelectionActions
+						repo={repo}
+						rows={rows}
+						merge={merge}
+						bulk={bulk}
+						onMerged={onMerged}
+						onApplied={onApplied}
+					/>
+					{failures}
+				</SelectionBar>
+			) : (
+				failures
+			)}
+			{copied}
+		</>
+	);
+}
+
+function StateTab({
+	item,
+	count,
+	on,
+	onPick,
+}: {
+	item: MemoryTab;
+	count: number | null;
+	on: boolean;
+	onPick: () => void;
+}) {
+	const hint = useHint(memoriesCopy.tabTips[item]);
+	const name = memoriesCopy.tabs[item];
+	return (
+		<>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={on}
+				className={clsx(repoStyles.tab, on && repoStyles.tabOn)}
+				onClick={onPick}
+				{...hint.trigger}
+			>
+				{count === null ? name : `${name} ${count}`}
+			</button>
+			{hint.bubble}
+		</>
+	);
+}
+
 export function RepoMemories({
 	repo,
 	tab,
@@ -231,6 +349,7 @@ export function RepoMemories({
 	onSelect,
 	onClear,
 	onMerged,
+	onApplied,
 }: {
 	repo: MemoryRepo;
 	tab: MemoryTab;
@@ -241,6 +360,8 @@ export function RepoMemories({
 	onSelect: (ids: readonly string[], mode: "toggle" | "add") => void;
 	onClear: () => void;
 	onMerged: (id: string) => void;
+	/** Takes the memories that an action applied to out of the selection. */
+	onApplied: (ids: readonly string[]) => void;
 }) {
 	const [query, setQuery] = useState("");
 	const [kind, setKind] = useState("all");
@@ -254,13 +375,13 @@ export function RepoMemories({
 	const text = useDeferredValue(query.trim());
 	const key = `${repo.repo}|${tab}|${text}|${kind}`;
 	const page = paging.key === key ? paging.page : 0;
+	const filters = {
+		...(tab === "all" || showMerges ? {} : { state: tab }),
+		...(kind === "all" ? {} : { kind }),
+		...(text === "" ? {} : { text }),
+	};
 	const list = useQuery({
-		...pageQuery.memoryList(repo.repo, {
-			...(tab === "all" || showMerges ? {} : { state: tab }),
-			...(kind === "all" ? {} : { kind }),
-			...(text === "" ? {} : { text }),
-			page,
-		}),
+		...pageQuery.memoryList(repo.repo, { ...filters, page }),
 		enabled: !showMerges,
 	});
 	const rows = list.data?.rows ?? [];
@@ -278,6 +399,27 @@ export function RepoMemories({
 				? Object.values(counts).reduce((sum, count) => sum + count, 0)
 				: (counts[item] ?? 0);
 
+	const every = useEveryMemory(repo.repo);
+	const shownKey = useRef(key);
+	shownKey.current = key;
+	const total = list.data?.total ?? 0;
+	const canSelectAll =
+		!showMerges && total > 0 && !list.isPlaceholderData && !every.isPending;
+	const selectAll = () =>
+		every.mutate(filters, {
+			onSuccess: (found) => {
+				if (shownKey.current !== key) return;
+				for (const row of found) {
+					seen.current.set(row.id, row);
+				}
+				onSelect(
+					found.map((row) => row.id),
+					"add",
+				);
+			},
+		});
+	useShortcut("selectAllMemories", selectAll, canSelectAll);
+
 	const pick = (next: Picked) => {
 		anchor.current = next.id;
 		onPick(next);
@@ -290,13 +432,7 @@ export function RepoMemories({
 			return;
 		}
 		const ids = rows.map((row) => row.id);
-		const from = anchor.current === null ? -1 : ids.indexOf(anchor.current);
-		const to = ids.indexOf(id);
-		if (from === -1 || to === -1) {
-			onSelect([id], "add");
-		} else {
-			onSelect(ids.slice(Math.min(from, to), Math.max(from, to) + 1), "add");
-		}
+		onSelect(rowsBetween(ids, anchor.current, id), "add");
 		anchor.current = id;
 	};
 
@@ -319,26 +455,15 @@ export function RepoMemories({
 			) : (
 				<>
 					<div className={clsx(repoStyles.tabs)} role="tablist">
-						{memoryTabs.map((item) => {
-							const count = countOf(item);
-							return (
-								<button
-									key={item}
-									type="button"
-									role="tab"
-									aria-selected={item === tab}
-									className={clsx(
-										repoStyles.tab,
-										item === tab && repoStyles.tabOn,
-									)}
-									onClick={() => onTab(item)}
-								>
-									{count === null
-										? memoriesCopy.tabs[item]
-										: `${memoriesCopy.tabs[item]} ${count}`}
-								</button>
-							);
-						})}
+						{memoryTabs.map((item) => (
+							<StateTab
+								key={item}
+								item={item}
+								count={countOf(item)}
+								on={item === tab}
+								onPick={() => onTab(item)}
+							/>
+						))}
 					</div>
 					{showMerges ? null : (
 						<div className={clsx(repoStyles.toolbar)}>
@@ -359,8 +484,19 @@ export function RepoMemories({
 								onChange={setKind}
 								steadyWidth
 							/>
+							<Button
+								id="memories-select-all"
+								label={selectionCopy.selectAll(total)}
+								tooltip={memoriesCopy.selectAllTip}
+								disabled={!canSelectAll}
+								onMouseDown={pressWithoutFocus}
+								onClick={selectAll}
+							/>
 						</div>
 					)}
+					{every.isError ? (
+						<p className={clsx(styles.warn)}>{every.error.message}</p>
+					) : null}
 					{showMerges ? (
 						<SuggestedMerges
 							repo={repo.repo}
@@ -396,35 +532,17 @@ export function RepoMemories({
 							/>
 						</>
 					)}
-					{selected.length === 1 ? (
-						<div className={clsx(repoStyles.softBar)}>
-							<span>{memoriesCopy.selected(1)}</span>
-							<span>{memoriesCopy.addMore}</span>
-							<Button
-								label={memoriesCopy.clear}
-								tone="quiet"
-								onClick={onClear}
-							/>
-						</div>
-					) : null}
-					{selected.length >= 2 ? (
-						<div className={clsx(repoStyles.stickyBar)}>
-							<span>{memoriesCopy.selected(selected.length)}</span>
-							<Button
-								label={memoriesCopy.clear}
-								tone="quiet"
-								onClick={onClear}
-							/>
-							<SelectionActions
-								repo={repo.repo}
-								rows={selected.flatMap((id) => {
-									const row = seen.current.get(id);
-									return row === undefined ? [] : [row];
-								})}
-								onMerged={onMerged}
-							/>
-						</div>
-					) : null}
+					<MemorySelectionBar
+						key={repo.repo}
+						repo={repo.repo}
+						rows={selected.flatMap((id) => {
+							const row = seen.current.get(id);
+							return row === undefined ? [] : [row];
+						})}
+						onClear={onClear}
+						onMerged={onMerged}
+						onApplied={onApplied}
+					/>
 				</>
 			)}
 		</Card>
