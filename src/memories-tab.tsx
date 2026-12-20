@@ -126,6 +126,12 @@ function MemoriesBody({
 		setPicked({ repo: current, id });
 	};
 
+	const onApplied = (ids: readonly string[]) =>
+		setSelected((now) => ({
+			...now,
+			ids: now.ids.filter((id) => !ids.includes(id)),
+		}));
+
 	return (
 		<PageFrame
 			title={navLabel.memories}
@@ -147,6 +153,7 @@ function MemoriesBody({
 						onSelect={onSelect}
 						onClear={clear}
 						onMerged={onMerged}
+						onApplied={onApplied}
 					/>
 				)}
 				<div className={clsx(listDetail.sticky)}>

@@ -77,7 +77,7 @@ export type MemoryBulkAction =
 	| { kind: "vote"; stance: MemoryStance }
 	| { kind: "correct"; correction: "suppress" | "restore" };
 
-/** Applies one action to several memories, and fails with a count when some do not reach the factory. */
+/** Applies one action to several memories, and gives the ids that it did not apply to. */
 export function useMemoryBulk(repo: string) {
 	const storeAnswer = useStoreMemoryAnswer(repo);
 	return useMutation({
@@ -108,10 +108,10 @@ export function useMemoryBulk(repo: string) {
 					storeAnswer(result.value);
 				}
 			}
-			const failed = results.filter((result) => result.status === "rejected");
-			if (failed.length > 0) {
-				throw new Error(memoriesCopy.bulkFailed(failed.length, ids.length));
-			}
+			return {
+				failed: ids.filter((_, index) => results[index]?.status === "rejected"),
+				total: ids.length,
+			};
 		},
 	});
 }

@@ -98,8 +98,6 @@ export const memoriesCopy = {
 	search: "Search memory text",
 	allKinds: "All kinds",
 	noMatch: "No memory matches.",
-	selected: (count: number): string => `${count} selected`,
-	clear: "Clear",
 	bulkVoteForTip: "Vote that each selected memory is right.",
 	bulkVoteAgainstTip: "Vote that each selected memory is wrong.",
 	bulkSuppress: (count: number): string => `Suppress ${count}`,
