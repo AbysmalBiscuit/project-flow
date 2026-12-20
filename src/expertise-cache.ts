@@ -11,7 +11,7 @@ import {
 	type ExpertisePage,
 	type ExpertiseWriteResult,
 	mergeDecided,
-	type MergeDecision,
+	type MergeDecisions,
 	withCorrection,
 	withdrawn,
 } from "./expertise-page.ts";
@@ -21,6 +21,13 @@ import type { FactoryReader } from "./ports.ts";
 
 /** How long a read graph stays fresh. A page read after that reads the graph again. */
 export const expertiseFreshMs = 15 * 60_000;
+
+/** What became of one merge decision: "not sent" follows a decision that no factory answered. */
+export type MergeOutcome = {
+	id: string;
+	result:
+		"decided" | { refused: string } | "no answer" | "timed out" | "not sent";
+};
 
 /** The outcome of a write: what the factory answered, or "no graph" when no graph is stored to write to. */
 export type ExpertiseWrite<T> = ExpertiseWriteResult<T> | "no graph";
@@ -63,6 +70,7 @@ export function expertiseCache(deps: {
 	let attemptedAt = stored === null ? null : Date.parse(stored.fetchedAt);
 	let last = answered;
 	let running: Promise<void> | null = null;
+	let writes = 0;
 
 	const keep = (next: StoredExpertise) => {
 		stored = next;
@@ -71,7 +79,13 @@ export function expertiseCache(deps: {
 	};
 
 	const read = async () => {
-		const answer = await deps.factories.expertiseGraph();
+		// A graph that the daemon read before a write lacks that write.
+		let before: number;
+		let answer: Awaited<ReturnType<typeof deps.factories.expertiseGraph>>;
+		do {
+			before = writes;
+			answer = await deps.factories.expertiseGraph();
+		} while (writes !== before);
 		if (answer === null) {
 			last = { ...answered, unreachable: true };
 		} else if (answer === "not served") {
@@ -129,7 +143,11 @@ export function expertiseCache(deps: {
 			return "no graph";
 		}
 		const result = await send(target.url);
-		if (result !== null && typeof result === "object" && "done" in result) {
+		if (result === null || result === "timed out") {
+			writes += 1;
+			refresh();
+		} else if (typeof result === "object" && "done" in result) {
+			writes += 1;
 			const current = stored ?? target;
 			keep({ ...current, graph: patch(current.graph, result.done) });
 		}
@@ -163,20 +181,39 @@ export function expertiseCache(deps: {
 			}
 			return { done: moved };
 		},
-		decideMerge: async (id: string, decision: MergeDecision) => {
-			const result = await write(
-				(url) => deps.factories.decideMerge(url, id, decision),
-				(graph) => mergeDecided(graph, id),
-			);
-			if (
-				decision === "confirm" &&
-				typeof result === "object" &&
-				result !== null &&
-				"done" in result
-			) {
+		/** Decide the proposals one at a time, since a confirm can remove a topic that a later proposal names. A refusal does not stop the proposals after it, and a factory that does not answer does. */
+		decideMerges: async (
+			decisions: MergeDecisions,
+		): Promise<ExpertiseWrite<MergeOutcome[]>> => {
+			const outcomes: MergeOutcome[] = [];
+			let confirmed = false;
+			let silent = false;
+			for (const { id, decision } of decisions) {
+				if (silent) {
+					outcomes.push({ id, result: "not sent" });
+					continue;
+				}
+				const result = await write(
+					(url) => deps.factories.decideMerge(url, id, decision),
+					(graph) => mergeDecided(graph, id),
+				);
+				if (result === "no graph" || result === "not served") {
+					return result;
+				}
+				if (result === null || result === "timed out") {
+					silent = true;
+					outcomes.push({ id, result: result ?? "no answer" });
+				} else if ("refused" in result) {
+					outcomes.push({ id, result });
+				} else {
+					confirmed ||= decision === "confirm";
+					outcomes.push({ id, result: "decided" });
+				}
+			}
+			if (confirmed) {
 				refresh();
 			}
-			return result;
+			return { done: outcomes };
 		},
 		correct: (author: string, slackId: string, correction: CorrectionBody) =>
 			write(

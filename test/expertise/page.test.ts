@@ -157,8 +157,8 @@ test("a release and a merge confirm go to the daemon that served the graph, the 
 			verdicts: [{ batch: "b1", verdict: "release" }],
 		});
 		expect(released.status).toBe(200);
-		const confirmed = await postJson(app.base, "/api/expertise/merges/m1", {
-			decision: "confirm",
+		const confirmed = await postJson(app.base, "/api/expertise/merges", {
+			decisions: [{ id: "m1", decision: "confirm" }],
 		});
 		expect(confirmed.status).toBe(200);
 		expect(app.posts()).toEqual([
@@ -190,12 +190,13 @@ test("a merge decision that the daemon refuses gives the reason of the daemon", 
 	});
 	try {
 		await pageWhere(app.base, served);
-		const response = await postJson(app.base, "/api/expertise/merges/m1", {
-			decision: "reject",
+		const response = await postJson(app.base, "/api/expertise/merges", {
+			decisions: [{ id: "m1", decision: "reject" }],
 		});
-		expect(response.status).toBe(422);
 		expect(await response.json()).toEqual({
-			error: "the merge proposal m1 is already confirmed",
+			merges: [
+				{ id: "m1", error: "the merge proposal m1 is already confirmed" },
+			],
 		});
 	} finally {
 		await app.stop();

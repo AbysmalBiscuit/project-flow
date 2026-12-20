@@ -51,25 +51,32 @@ export const expertiseCopy = {
 		`${count} ${count === 1 ? "interaction" : "interactions"}, ${threads} shared ${threads === 1 ? "thread" : "threads"}`,
 	batches: "Batches in review",
 	noBatches: "No batch waits for review.",
-	batch: (count: number): string => `${count} assertions`,
-	release: "Release",
-	discard: "Discard",
-	discardTitle: "Discard this batch?",
-	releaseAll: (count: number): string => `Release all ${count}`,
-	discardAll: (count: number): string => `Discard all ${count}`,
-	discardAllTitle: (count: number): string => `Discard all ${count} batches?`,
+	release: (count: number): string => `Release ${count}`,
+	discard: (count: number): string => `Discard ${count}`,
+	discardTitle: (count: number): string =>
+		count === 1 ? "Discard this batch?" : `Discard ${count} batches?`,
+	andMore: (names: readonly string[], more: number): string =>
+		more === 0 ? names.join(", ") : `${names.join(", ")} and ${more} more`,
+	applying: "Waiting for the factory. This can take some minutes.",
 	refusedTopics: (topics: readonly string[]): string =>
 		`The topic check refused ${topics.join(", ")}, so those assertions are withdrawn.`,
 	discardBody:
-		"The assertions of the batch become withdrawn, and no topic of the batch is written.",
+		"The assertions of each batch become withdrawn, and no topic of the batch is written.",
 	merges: "Topic merges",
 	noMerges: "No merge proposal waits for a person.",
-	into: "into",
-	mergeCounts: (similarity: number, merged: number, kept: number): string =>
-		`similarity ${similarity.toFixed(2)}, ${merged} and ${kept} live assertions`,
-	confirm: "Confirm",
-	reject: "Reject",
+	mergeCounts: (merged: number, kept: number): string =>
+		`${merged} move, ${kept} stay`,
+	mergeCountsTip:
+		"A live assertion is a statement, with evidence, that links a person to a topic. Assertions in review do not count. The first number is for the topic on the left: a confirm moves them. The second number is for the topic in the Into column: they stay there.",
+	similarityTip:
+		"How close the two topics are in meaning: the cosine similarity of their text embeddings, calculated when the merge was proposed. 1.00 is the closest.",
+	confirm: (count: number): string => `Confirm ${count}`,
+	reject: (count: number): string => `Reject ${count}`,
 	writeFailed: "The factory did not take the decision.",
+	noAnswer: "The factory did not answer.",
+	timedOut:
+		"The factory did not answer in time. It may still apply the decision, so the tab reads the graph again.",
+	notSent: "Not sent, because the factory did not answer the decision before.",
 	noAuthor:
 		"Set your Slack member ID in Settings, Factories, to correct the expertise graph.",
 	noSlackId: (name: string): string =>

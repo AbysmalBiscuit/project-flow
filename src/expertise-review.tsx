@@ -1,224 +1,306 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import type {
 	BatchVerdict,
 	ExpertisePage,
+	MergeDecision,
 	MergeProposal,
+	ReviewAssertion,
 	ReviewBatch,
 } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
-import { Card, Pill, Source } from "./memories-cards.tsx";
+import { Card, Pill } from "./memories-cards.tsx";
 import { runTime } from "./panel-sections.tsx";
-import { useBatchVerdicts, useMergeDecision } from "./queries-expertise.ts";
+import { useBatchVerdicts, useMergeDecisions } from "./queries-expertise.ts";
+import { type RowSelection, useRowSelection } from "./row-selection.ts";
+import {
+	type Column,
+	ColumnHeads,
+	type SelectableRow,
+	SelectableTable,
+} from "./selectable-table.tsx";
+import { useShortcut } from "./shortcuts.ts";
+import { tableStyles } from "./table-styles.ts";
 import { clsx } from "./ui.ts";
 
-const batchColumns = ["Person", "Relation", "Topic", "Evidence", "Author"];
+const mergeColumns: readonly Column[] = [
+	{ name: "Topic" },
+	{ name: "Into" },
+	{ name: "Similarity", tip: expertiseCopy.similarityTip },
+	{ name: "Live assertions", tip: expertiseCopy.mergeCountsTip },
+];
+const batchColumns: readonly Column[] = [
+	{ name: "Assertions" },
+	{ name: "People" },
+	{ name: "Topics" },
+	{ name: "Created" },
+];
+const assertionColumns: readonly Column[] = [
+	{ name: "Person" },
+	{ name: "Relation" },
+	{ name: "Topic" },
+	{ name: "Evidence" },
+	{ name: "Author" },
+];
 
-function BatchCard({
-	batch,
-	busy,
-	onVerdict,
+/** The names that a batch row shows before it counts the rest. */
+const namesShown = 3;
+
+/** A table of what waits for a decision, and how the last decision went. */
+function ReviewCard({
+	title,
+	empty,
+	columns,
+	rows,
+	selection,
+	actions,
+	deciding,
+	failures,
 }: {
-	batch: ReviewBatch;
-	busy: boolean;
-	onVerdict: (verdict: BatchVerdict) => void;
+	title: string;
+	empty: string;
+	columns: readonly Column[];
+	rows: readonly SelectableRow[];
+	selection: RowSelection;
+	actions: ReactNode;
+	deciding: boolean;
+	failures: readonly string[];
 }) {
-	const [asking, setAsking] = useState(false);
 	return (
-		<Card
-			title={expertiseCopy.batch(batch.assertions.length)}
-			head={
-				<Source>{`${batch.batch.slice(0, 12)}, ${runTime(batch.createdAt)}`}</Source>
-			}
-		>
-			<table className={clsx(styles.table)}>
-				<thead>
-					<tr>
-						{batchColumns.map((name) => (
-							<th key={name} className={clsx(styles.cell, styles.head)}>
-								{name}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{batch.assertions.map((row) => (
-						<tr key={row.id}>
-							<td className={clsx(styles.cell)}>{row.personName}</td>
-							<td className={clsx(styles.cell)}>{row.relation}</td>
-							<td className={clsx(styles.cell)}>
-								{row.parent === null
-									? row.topic
-									: `${row.parent} / ${row.topic}`}
-							</td>
-							<td className={clsx(styles.cell)}>
-								<a
-									className={clsx(styles.link)}
-									href={row.link}
-									target="_blank"
-									rel="noreferrer"
-								>
-									{row.kind}
-								</a>
-							</td>
-							<td className={clsx(styles.cell)}>{row.author}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-			<div className={clsx(styles.cardActions)}>
-				<Button
-					label={expertiseCopy.release}
-					tone="primary"
-					disabled={busy}
-					onClick={() => onVerdict("release")}
+		<Card title={title} head={<Pill>{String(rows.length)}</Pill>}>
+			{rows.length === 0 ? (
+				<p className={clsx(styles.note)}>{empty}</p>
+			) : (
+				<SelectableTable
+					columns={columns}
+					rows={rows}
+					selection={selection}
+					actions={actions}
 				/>
-				<Button
-					label={expertiseCopy.discard}
-					tone="danger"
-					disabled={busy}
-					onClick={() => setAsking(true)}
-				/>
-			</div>
-			<ConfirmDialog
-				id={`expertise-discard-${batch.batch}`}
-				open={asking}
-				title={expertiseCopy.discardTitle}
-				body={expertiseCopy.discardBody}
-				confirmLabel={expertiseCopy.discard}
-				onCancel={() => setAsking(false)}
-				onConfirm={() => {
-					setAsking(false);
-					onVerdict("discard");
-				}}
-			/>
+			)}
+			{failures.map((failure) => (
+				<p key={failure} className={clsx(styles.warn)}>
+					{failure}
+				</p>
+			))}
+			{deciding ? (
+				<p role="status" className={clsx(styles.note)}>
+					{expertiseCopy.applying}
+				</p>
+			) : null}
 		</Card>
 	);
 }
 
-function MergeRow({ merge }: { merge: MergeProposal }) {
-	const decision = useMergeDecision(merge.id);
+function Merges({
+	merges,
+	selection,
+}: {
+	merges: MergeProposal[];
+	selection: RowSelection;
+}) {
+	const decisions = useMergeDecisions();
+	const errors = new Map(
+		(decisions.data ?? []).map((outcome) => [outcome.id, outcome.error]),
+	);
+	const count = selection.selected.length;
+	const decide = (decision: MergeDecision) =>
+		decisions.mutate(
+			selection.selected.map((id) => ({ id, decision })),
+			{
+				onSuccess: (outcomes) =>
+					selection.drop(
+						outcomes.flatMap((outcome) =>
+							outcome.error === null ? [outcome.id] : [],
+						),
+					),
+			},
+		);
 	return (
-		<li className={clsx(styles.item)}>
-			<span className={clsx(styles.topic)}>{merge.merged}</span>
-			<span className={clsx(styles.soft)}>{expertiseCopy.into}</span>
-			<span className={clsx(styles.topic)}>{merge.kept}</span>
-			<span className={clsx(styles.soft)}>
-				{expertiseCopy.mergeCounts(
-					merge.similarity,
-					merge.mergedCount,
-					merge.keptCount,
-				)}
-			</span>
-			<span className={clsx(styles.right, styles.actions)}>
-				<Button
-					label={expertiseCopy.confirm}
-					tone="primary"
-					disabled={decision.isPending}
-					onClick={() => decision.mutate("confirm")}
-				/>
-				<Button
-					label={expertiseCopy.reject}
-					disabled={decision.isPending}
-					onClick={() => decision.mutate("reject")}
-				/>
-			</span>
-			{decision.error === null ? null : (
-				<p className={clsx(styles.warn)}>{decision.error.message}</p>
-			)}
-		</li>
+		<ReviewCard
+			title={expertiseCopy.merges}
+			empty={expertiseCopy.noMerges}
+			columns={mergeColumns}
+			rows={merges.map((merge) => {
+				const error = errors.get(merge.id) ?? null;
+				return {
+					id: merge.id,
+					label: merge.merged,
+					cells: [
+						merge.merged,
+						merge.kept,
+						merge.similarity.toFixed(2),
+						expertiseCopy.mergeCounts(merge.mergedCount, merge.keptCount),
+					],
+					note:
+						error === null ? null : (
+							<p className={clsx(styles.warn)}>{error}</p>
+						),
+				};
+			})}
+			selection={selection}
+			deciding={decisions.isPending}
+			failures={decisions.error === null ? [] : [decisions.error.message]}
+			actions={
+				<>
+					<Button
+						id="expertise-confirm-merges"
+						label={expertiseCopy.confirm(count)}
+						tone="primary"
+						disabled={decisions.isPending}
+						onClick={() => decide("confirm")}
+					/>
+					<Button
+						id="expertise-reject-merges"
+						label={expertiseCopy.reject(count)}
+						disabled={decisions.isPending}
+						onClick={() => decide("reject")}
+					/>
+				</>
+			}
+		/>
 	);
 }
 
-/** The batches in review, each with its own verdict buttons, and the buttons that decide every batch in one call. */
-function Batches({ batches }: { batches: ReviewBatch[] }) {
+function BatchAssertions({ rows }: { rows: ReviewAssertion[] }) {
+	return (
+		<table className={clsx(tableStyles.table)}>
+			<thead>
+				<tr>
+					<ColumnHeads columns={assertionColumns} />
+				</tr>
+			</thead>
+			<tbody>
+				{rows.map((row) => (
+					<tr key={row.id}>
+						<td className={clsx(tableStyles.cell)}>{row.personName}</td>
+						<td className={clsx(tableStyles.cell)}>{row.relation}</td>
+						<td className={clsx(tableStyles.cell)}>
+							{row.parent === null ? row.topic : `${row.parent} / ${row.topic}`}
+						</td>
+						<td className={clsx(tableStyles.cell)}>
+							<a
+								className={clsx(styles.link)}
+								href={row.link}
+								target="_blank"
+								rel="noreferrer"
+							>
+								{row.kind}
+							</a>
+						</td>
+						<td className={clsx(tableStyles.cell)}>{row.author}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	);
+}
+
+function firstNames(names: readonly string[]): string {
+	const unique = [...new Set(names)];
+	return expertiseCopy.andMore(
+		unique.slice(0, namesShown),
+		Math.max(0, unique.length - namesShown),
+	);
+}
+
+function Batches({
+	batches,
+	selection,
+}: {
+	batches: ReviewBatch[];
+	selection: RowSelection;
+}) {
 	const verdicts = useBatchVerdicts();
-	const [askingAll, setAskingAll] = useState(false);
-	const decide = (ids: string[], verdict: BatchVerdict) =>
-		verdicts.mutate(ids.map((batch) => ({ batch, verdict })));
-	const every = batches.map((batch) => batch.batch);
+	const [asking, setAsking] = useState(false);
+	const count = selection.selected.length;
 	const refused = (verdicts.data ?? []).flatMap((move) => move.refused);
+	const decide = (verdict: BatchVerdict) => {
+		const chosen = selection.selected;
+		verdicts.mutate(
+			chosen.map((batch) => ({ batch, verdict })),
+			{ onSuccess: () => selection.drop(chosen) },
+		);
+	};
 	return (
 		<>
-			<div className={clsx(styles.cardActions)}>
-				<h2 className={clsx(styles.kicker)}>{expertiseCopy.batches}</h2>
-				{batches.length > 1 ? (
+			<ReviewCard
+				title={expertiseCopy.batches}
+				empty={expertiseCopy.noBatches}
+				columns={batchColumns}
+				rows={batches.map((batch) => ({
+					id: batch.batch,
+					label: batch.batch,
+					cells: [
+						String(batch.assertions.length),
+						firstNames(batch.assertions.map((row) => row.personName)),
+						firstNames(batch.assertions.map((row) => row.topic)),
+						runTime(batch.createdAt),
+					],
+					detail: <BatchAssertions rows={batch.assertions} />,
+				}))}
+				selection={selection}
+				deciding={verdicts.isPending}
+				failures={[
+					...(verdicts.error === null ? [] : [verdicts.error.message]),
+					...(refused.length === 0
+						? []
+						: [expertiseCopy.refusedTopics(refused.map((row) => row.topic))]),
+				]}
+				actions={
 					<>
 						<Button
-							id="expertise-release-all"
-							label={expertiseCopy.releaseAll(batches.length)}
+							id="expertise-release-batches"
+							label={expertiseCopy.release(count)}
 							tone="primary"
 							disabled={verdicts.isPending}
-							onClick={() => decide(every, "release")}
+							onClick={() => decide("release")}
 						/>
 						<Button
-							id="expertise-discard-all"
-							label={expertiseCopy.discardAll(batches.length)}
+							id="expertise-discard-batches"
+							label={expertiseCopy.discard(count)}
 							tone="danger"
 							disabled={verdicts.isPending}
-							onClick={() => setAskingAll(true)}
+							onClick={() => setAsking(true)}
 						/>
 					</>
-				) : null}
-			</div>
-			{verdicts.error === null ? null : (
-				<p className={clsx(styles.warn)}>{verdicts.error.message}</p>
-			)}
-			{refused.length === 0 ? null : (
-				<p className={clsx(styles.warn)}>
-					{expertiseCopy.refusedTopics(refused.map((row) => row.topic))}
-				</p>
-			)}
-			{batches.length === 0 ? (
-				<p className={clsx(styles.note)}>{expertiseCopy.noBatches}</p>
-			) : (
-				batches.map((batch) => (
-					<BatchCard
-						key={batch.batch}
-						batch={batch}
-						busy={verdicts.isPending}
-						onVerdict={(verdict) => decide([batch.batch], verdict)}
-					/>
-				))
-			)}
+				}
+			/>
 			<ConfirmDialog
-				id="expertise-discard-all-dialog"
-				open={askingAll}
-				title={expertiseCopy.discardAllTitle(batches.length)}
+				id="expertise-discard-dialog"
+				open={asking}
+				title={expertiseCopy.discardTitle(count)}
 				body={expertiseCopy.discardBody}
-				confirmLabel={expertiseCopy.discard}
-				onCancel={() => setAskingAll(false)}
+				confirmLabel={expertiseCopy.discard(count)}
+				onCancel={() => setAsking(false)}
 				onConfirm={() => {
-					setAskingAll(false);
-					decide(every, "discard");
+					setAsking(false);
+					decide("discard");
 				}}
 			/>
 		</>
 	);
 }
 
-/** The merge proposals and the batches in review, each with the buttons that decide it. */
+/** The merge proposals and the batches in review, each in a table whose selection takes one decision. */
 export function ReviewView({ page }: { page: ExpertisePage }) {
+	const merges = useRowSelection(page.merges.map((merge) => merge.id));
+	const batches = useRowSelection(page.batches.map((batch) => batch.batch));
+	useShortcut(
+		"clearReviewSelection",
+		() => {
+			merges.clear();
+			batches.clear();
+		},
+		merges.selected.length + batches.selected.length > 0,
+	);
 	return (
 		<div className={clsx(styles.stack)}>
-			<Card
-				title={expertiseCopy.merges}
-				head={<Pill>{String(page.merges.length)}</Pill>}
-			>
-				{page.merges.length === 0 ? (
-					<p className={clsx(styles.note)}>{expertiseCopy.noMerges}</p>
-				) : (
-					<ul className={clsx(styles.list)}>
-						{page.merges.map((merge) => (
-							<MergeRow key={merge.id} merge={merge} />
-						))}
-					</ul>
-				)}
-			</Card>
-			<Batches batches={page.batches} />
+			<Merges merges={page.merges} selection={merges} />
+			<Batches batches={page.batches} selection={batches} />
 		</div>
 	);
 }

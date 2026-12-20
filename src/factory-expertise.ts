@@ -7,12 +7,12 @@ import {
 	type ExpertiseWriteResult,
 	type MergeDecision,
 } from "./expertise-page.ts";
-import { reader, Unreachable } from "./factory-http.ts";
+import { reader, TimedOut, Unreachable } from "./factory-http.ts";
 import { levSender, reasonOf } from "./factory-run-actions.ts";
 import type { Fetch } from "./fetch.ts";
 
-/** A daemon reads the whole graph from its store, and a batch move checks and embeds topics, which take far longer than other factory requests. */
-export const graphLimitMs = 180_000;
+/** A daemon reads the whole graph from its store, and a write checks or embeds topics, which take far longer than other factory requests. */
+const expertiseLimitMs = 180_000;
 
 /** The most batches that one daemon call moves, as the workcell CLI sends them, so that each call answers in time. */
 export const batchesPerCall = 50;
@@ -41,7 +41,7 @@ export function factoryExpertiseReader(deps: {
 				fetchImpl,
 				factory.url,
 				signal,
-				graphLimitMs,
+				expertiseLimitMs,
 			)("/expertise/graph");
 			if (response.status === 404) {
 				return "404";
@@ -67,14 +67,13 @@ export function factoryExpertiseReader(deps: {
 		path: string,
 		json: unknown,
 		answer: (body: unknown) => T | undefined,
-		limitMs?: number,
 	): Promise<ExpertiseWriteResult<T>> => {
 		try {
 			const response = await reader(
 				fetchImpl,
 				url,
 				signal,
-				limitMs,
+				expertiseLimitMs,
 			)(path, { json });
 			if (response.ok) {
 				const done = answer(await response.json().catch(() => null));
@@ -86,6 +85,9 @@ export function factoryExpertiseReader(deps: {
 			}
 			return response.status === 404 ? "not served" : null;
 		} catch (error) {
+			if (error instanceof TimedOut) {
+				return "timed out";
+			}
 			if (error instanceof Unreachable) {
 				return null;
 			}
@@ -124,7 +126,6 @@ export function factoryExpertiseReader(deps: {
 				"/expertise/batches",
 				verdicts,
 				(body) => batchesMoved.safeParse(body).data?.batches,
-				graphLimitMs,
 			),
 		/** `POST /expertise/merges/{id}` of the factory at `url`, as Lev. */
 		decideMerge: (url: string, mergeId: string, decision: MergeDecision) =>

@@ -64,6 +64,21 @@ export const shortcuts = {
 		label: "Clear the node selection",
 		combo: { code: "Escape" },
 	},
+	selectReviewRow: {
+		group: "Expertise",
+		label: "Add or remove a topic merge or a batch from the selection",
+		keys: ["Ctrl", "Click"],
+	},
+	selectReviewRange: {
+		group: "Expertise",
+		label: "Select the rows between the last pick and this one",
+		keys: ["Shift", "Click"],
+	},
+	clearReviewSelection: {
+		group: "Expertise",
+		label: "Clear the review selection",
+		combo: { code: "Escape" },
+	},
 	openRun: {
 		group: "Graph",
 		label: "Open the latest run of a ticket",

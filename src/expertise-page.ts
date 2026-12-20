@@ -103,8 +103,19 @@ export const batchesMoved = z.object({ batches: z.array(batchMove) });
 /** What Lev decides on a merge proposal. */
 export const mergeDecision = z.enum(["confirm", "reject"]);
 
-/** The body of `POST /api/expertise/merges/:id`. */
-export const mergeDecisionBody = z.object({ decision: mergeDecision });
+/** The body of `POST /api/expertise/merges`: each merge proposal with its decision. */
+export const mergeDecisions = z.strictObject({
+	decisions: z
+		.array(z.strictObject({ id: z.string().min(1), decision: mergeDecision }))
+		.min(1),
+});
+
+export type MergeDecisions = z.infer<typeof mergeDecisions>["decisions"];
+
+/** The answer of `POST /api/expertise/merges`: for each proposal, in the order of the call, why it has no decision, or null when the factory took the decision. */
+export const mergesDecided = z.object({
+	merges: z.array(z.object({ id: z.string(), error: z.string().nullable() })),
+});
 
 export type BatchVerdict = z.infer<typeof batchVerdict>;
 export type MergeDecision = z.infer<typeof mergeDecision>;
@@ -231,9 +242,9 @@ export type ExpertisePage = ExpertiseContent & {
 	author: string | null;
 };
 
-/** A write to the factory: the reason of a refusal, "not served", null when no factory answered, or the answer. */
+/** A write to the factory: the reason of a refusal, "not served", "timed out" when the factory may still apply the write, null when no factory answered, or the answer. */
 export type ExpertiseWriteResult<T> =
-	{ done: T } | "not served" | { refused: string } | null;
+	{ done: T } | "not served" | "timed out" | { refused: string } | null;
 
 /** The relations that an assertion names, as the daemon spells them. */
 export const assertionRelation = z.enum([

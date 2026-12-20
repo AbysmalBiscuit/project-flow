@@ -6,6 +6,9 @@ export const factoryRequestLimitMs = 5_000;
 
 export class Unreachable extends Error {}
 
+/** The factory did not answer within the time limit, so it may still do the work. */
+export class TimedOut extends Unreachable {}
+
 /** The factory answered a read with 404: it does not serve the route. */
 export class NotServed extends Unreachable {}
 
@@ -41,8 +44,10 @@ export function reader(
 				},
 				...(post ? { method: "POST", body: JSON.stringify(send.json) } : {}),
 			});
-		} catch {
-			throw new Unreachable();
+		} catch (error) {
+			throw error instanceof DOMException && error.name === "TimeoutError"
+				? new TimedOut()
+				: new Unreachable();
 		}
 	};
 }
