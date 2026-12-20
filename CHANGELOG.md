@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.5...v0.1.6) (2026-12-20)
+
+
+### Features
+
+* **ui:** act on many memories and topic merges at once ([#934](https://github.com/AbysmalBiscuit/project-flow/issues/934)) ([58850ae](https://github.com/AbysmalBiscuit/project-flow/commit/58850aef070a5448d4151d6d77f673b6ab2ddb09))
+
 ## [0.1.5](https://github.com/AbysmalBiscuit/project-flow/compare/v0.1.4...v0.1.5) (2026-12-19)
 
 
