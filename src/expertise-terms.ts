@@ -64,6 +64,9 @@ export const expertiseCopy = {
 		"The assertions of each batch become withdrawn, and no topic of the batch is written.",
 	merges: "Topic merges",
 	noMerges: "No merge proposal waits for a person.",
+	searchMerges: "Search topic merges",
+	noMergeMatch: "No merge proposal matches the search.",
+	selectAllMergesTip: "Select every merge proposal that matches.",
 	mergeCounts: (merged: number, kept: number): string =>
 		`${merged} move, ${kept} stay`,
 	mergeCountsTip:

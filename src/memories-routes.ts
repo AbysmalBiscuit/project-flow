@@ -85,7 +85,9 @@ export function memoriesRoutes(options: MemoriesRouteOptions) {
 			},
 		},
 		"/api/memories/:owner/:name": {
-			GET: async (request) => {
+			GET: async (request, server) => {
+				// A read of every match can take longer than the idle timeout of Bun.
+				server.timeout(request, 0);
 				const parsed = memoryListQuery.safeParse(
 					Object.fromEntries(new URL(request.url).searchParams),
 				);

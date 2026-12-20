@@ -235,6 +235,7 @@ export const selectionCopy = {
 	selected: (count: number): string => `${count} selected`,
 	clear: "Clear",
 	all: "Select every row",
+	selectAll: (count: number): string => `Select all ${count}`,
 	open: "Show the details",
 	close: "Hide the details",
 };

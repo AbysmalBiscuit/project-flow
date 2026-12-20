@@ -130,6 +130,8 @@ export const memoriesCopy = {
 	bulkRestoreBody: "The memories come back into search, unverified.",
 	bulkFailed: (failed: number, total: number): string =>
 		`${failed} of ${total} memories did not reach the factory.`,
+	selectAllTip: "Select every memory that matches, on every page.",
+	selectAllFailed: "The factory did not give every memory.",
 	addMore: "Add more with Ctrl click or Shift click.",
 	findMerges: "Find suggested merges",
 	findAgain: "Check again",

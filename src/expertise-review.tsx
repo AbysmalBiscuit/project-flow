@@ -16,7 +16,11 @@ import { expertiseCopy } from "./expertise-terms.ts";
 import { Card, Pill } from "./memories-cards.tsx";
 import { runTime } from "./panel-sections.tsx";
 import { useBatchVerdicts, useMergeDecisions } from "./queries-expertise.ts";
-import { type RowSelection, useRowSelection } from "./row-selection.ts";
+import {
+	pressWithoutFocus,
+	type RowSelection,
+	useRowSelection,
+} from "./row-selection.ts";
 import {
 	type Column,
 	ColumnHeads,
@@ -25,6 +29,8 @@ import {
 } from "./selectable-table.tsx";
 import { useShortcut } from "./shortcuts.ts";
 import { tableStyles } from "./table-styles.ts";
+import { selectionCopy } from "./terms.ts";
+import { TextInput } from "./text-input.tsx";
 import { clsx } from "./ui.ts";
 
 const mergeColumns: readonly Column[] = [
@@ -67,6 +73,7 @@ const batchCells = (batch: ReviewBatch): SelectableRow["cells"] => [
 /** A table of what waits for a decision, and how the last decision went. */
 function ReviewCard({
 	title,
+	tools,
 	empty,
 	columns,
 	rows,
@@ -76,6 +83,8 @@ function ReviewCard({
 	failures,
 }: {
 	title: string;
+	/** Sits beside the title. */
+	tools?: ReactNode;
 	empty: string;
 	columns: readonly Column[];
 	rows: readonly SelectableRow[];
@@ -85,7 +94,15 @@ function ReviewCard({
 	failures: readonly string[];
 }) {
 	return (
-		<Card title={title} head={<Pill>{String(rows.length)}</Pill>}>
+		<Card
+			title={title}
+			head={
+				<>
+					<Pill>{String(rows.length)}</Pill>
+					{tools}
+				</>
+			}
+		>
 			{rows.length === 0 ? (
 				<p className={clsx(styles.note)}>{empty}</p>
 			) : (
@@ -113,9 +130,14 @@ function ReviewCard({
 function Merges({
 	merges,
 	selection,
+	search,
+	onSearch,
 }: {
+	/** The proposals that match `search`. */
 	merges: MergeProposal[];
 	selection: RowSelection;
+	search: string;
+	onSearch: (search: string) => void;
 }) {
 	const decisions = useMergeDecisions();
 	const errors = new Map(
@@ -137,7 +159,31 @@ function Merges({
 	return (
 		<ReviewCard
 			title={expertiseCopy.merges}
-			empty={expertiseCopy.noMerges}
+			tools={
+				<>
+					<TextInput
+						type="search"
+						icon="search"
+						aria-label={expertiseCopy.searchMerges}
+						placeholder={expertiseCopy.searchMerges}
+						value={search}
+						onChange={(event) => onSearch(event.target.value)}
+					/>
+					<Button
+						id="expertise-select-all-merges"
+						label={selectionCopy.selectAll(merges.length)}
+						tooltip={expertiseCopy.selectAllMergesTip}
+						disabled={count === merges.length}
+						onMouseDown={pressWithoutFocus}
+						onClick={selection.selectAll}
+					/>
+				</>
+			}
+			empty={
+				search.trim() === ""
+					? expertiseCopy.noMerges
+					: expertiseCopy.noMergeMatch
+			}
 			columns={mergeColumns}
 			rows={merges.map((merge) => {
 				const error = errors.get(merge.id) ?? null;
@@ -292,7 +338,14 @@ function Batches({
 
 /** The merge proposals and the batches in review, each in a table whose selection takes one decision. */
 export function ReviewView({ page }: { page: ExpertisePage }) {
-	const merges = useRowSelection(page.merges.map((merge) => merge.id));
+	const [search, setSearch] = useState("");
+	const wanted = search.trim().toLowerCase();
+	const shownMerges = page.merges.filter((merge) =>
+		[merge.merged, merge.kept].some((topic) =>
+			topic.toLowerCase().includes(wanted),
+		),
+	);
+	const merges = useRowSelection(shownMerges.map((merge) => merge.id));
 	const batches = useRowSelection(page.batches.map((batch) => batch.batch));
 	const selecting = merges.selected.length + batches.selected.length > 0;
 	useShortcut(
@@ -303,12 +356,18 @@ export function ReviewView({ page }: { page: ExpertisePage }) {
 		},
 		selecting,
 	);
+	useShortcut("selectAllReviewRows", () =>
+		(batches.selected.length > 0 && merges.selected.length === 0
+			? batches
+			: merges
+		).selectAll(),
+	);
 	const copied = useCopyRows(
 		() =>
 			[
 				{
 					columns: mergeColumns,
-					rows: page.merges
+					rows: shownMerges
 						.filter((merge) => merges.has(merge.id))
 						.map(mergeCells),
 				},
@@ -331,7 +390,12 @@ export function ReviewView({ page }: { page: ExpertisePage }) {
 	);
 	return (
 		<div className={clsx(styles.stack)}>
-			<Merges merges={page.merges} selection={merges} />
+			<Merges
+				merges={shownMerges}
+				selection={merges}
+				search={search}
+				onSearch={setSearch}
+			/>
 			<Batches batches={page.batches} selection={batches} />
 			{copied}
 		</div>

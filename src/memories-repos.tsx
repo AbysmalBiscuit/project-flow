@@ -21,12 +21,18 @@ import { memoryKinds, type MemoryTab, memoryTabs } from "./memories-view.ts";
 import { Pager } from "./pager.tsx";
 import {
 	type MemoryBulkAction,
+	useEveryMemory,
 	useMemoryBulk,
 	useMemoryMerge,
 } from "./queries-memories.ts";
 import { pageQuery } from "./queries-page.ts";
-import { rowsBetween, type SelectMode } from "./row-selection.ts";
+import {
+	pressWithoutFocus,
+	rowsBetween,
+	type SelectMode,
+} from "./row-selection.ts";
 import { SelectionBar } from "./selection-controls.tsx";
+import { useShortcut } from "./shortcuts.ts";
 import { selectionCopy } from "./terms.ts";
 import { TextInput } from "./text-input.tsx";
 import { colours, measure, radius, space, type } from "./tokens.stylex.ts";
@@ -369,13 +375,13 @@ export function RepoMemories({
 	const text = useDeferredValue(query.trim());
 	const key = `${repo.repo}|${tab}|${text}|${kind}`;
 	const page = paging.key === key ? paging.page : 0;
+	const filters = {
+		...(tab === "all" || showMerges ? {} : { state: tab }),
+		...(kind === "all" ? {} : { kind }),
+		...(text === "" ? {} : { text }),
+	};
 	const list = useQuery({
-		...pageQuery.memoryList(repo.repo, {
-			...(tab === "all" || showMerges ? {} : { state: tab }),
-			...(kind === "all" ? {} : { kind }),
-			...(text === "" ? {} : { text }),
-			page,
-		}),
+		...pageQuery.memoryList(repo.repo, { ...filters, page }),
 		enabled: !showMerges,
 	});
 	const rows = list.data?.rows ?? [];
@@ -392,6 +398,27 @@ export function RepoMemories({
 			: item === "all"
 				? Object.values(counts).reduce((sum, count) => sum + count, 0)
 				: (counts[item] ?? 0);
+
+	const every = useEveryMemory(repo.repo);
+	const shownKey = useRef(key);
+	shownKey.current = key;
+	const total = list.data?.total ?? 0;
+	const canSelectAll =
+		!showMerges && total > 0 && !list.isPlaceholderData && !every.isPending;
+	const selectAll = () =>
+		every.mutate(filters, {
+			onSuccess: (found) => {
+				if (shownKey.current !== key) return;
+				for (const row of found) {
+					seen.current.set(row.id, row);
+				}
+				onSelect(
+					found.map((row) => row.id),
+					"add",
+				);
+			},
+		});
+	useShortcut("selectAllMemories", selectAll, canSelectAll);
 
 	const pick = (next: Picked) => {
 		anchor.current = next.id;
@@ -457,8 +484,19 @@ export function RepoMemories({
 								onChange={setKind}
 								steadyWidth
 							/>
+							<Button
+								id="memories-select-all"
+								label={selectionCopy.selectAll(total)}
+								tooltip={memoriesCopy.selectAllTip}
+								disabled={!canSelectAll}
+								onMouseDown={pressWithoutFocus}
+								onClick={selectAll}
+							/>
 						</div>
 					)}
+					{every.isError ? (
+						<p className={clsx(styles.warn)}>{every.error.message}</p>
+					) : null}
 					{showMerges ? (
 						<SuggestedMerges
 							repo={repo.repo}

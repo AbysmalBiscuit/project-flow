@@ -58,6 +58,7 @@ export function useRowSelection(rows: readonly string[]) {
 		},
 		toggleAll: () =>
 			setChosen(new Set(selected.length === rows.length ? [] : rows)),
+		selectAll: () => setChosen(new Set(rows)),
 		clear,
 		/** Takes the rows that an action applied to out of the selection. */
 		drop: (ids: readonly string[]) =>

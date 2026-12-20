@@ -74,6 +74,11 @@ export const shortcuts = {
 		label: "Select the rows between the last pick and this one",
 		keys: ["Shift", "Click"],
 	},
+	selectAllReviewRows: {
+		group: "Expertise",
+		label: "Select every topic merge, or every batch while one is selected",
+		combo: { code: "KeyA", ctrl: true },
+	},
 	copyReviewRows: {
 		group: "Expertise",
 		label: "Copy the selected rows as a Markdown table",
@@ -133,6 +138,11 @@ export const shortcuts = {
 		group: "Memories",
 		label: "Select the memories between the last pick and this one",
 		keys: ["Shift", "Click"],
+	},
+	selectAllMemories: {
+		group: "Memories",
+		label: "Select every memory that matches, on every page",
+		combo: { code: "KeyA", ctrl: true },
 	},
 	copyMemories: {
 		group: "Memories",
