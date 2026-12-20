@@ -34,8 +34,8 @@ import { TextInput } from "./text-input.tsx";
 import { clsx } from "./ui.ts";
 
 const mergeColumns: readonly Column[] = [
-	{ name: "Topic" },
-	{ name: "Into" },
+	{ name: "Topic", tip: expertiseCopy.mergedTip },
+	{ name: "Into", tip: expertiseCopy.keptTip },
 	{ name: "Similarity", tip: expertiseCopy.similarityTip },
 	{ name: "Live assertions", tip: expertiseCopy.mergeCountsTip },
 ];
@@ -56,14 +56,25 @@ const assertionColumns: readonly Column[] = [
 /** The names that a batch row shows before it counts the rest. */
 const namesShown = 3;
 
-const mergeCells = (merge: MergeProposal): SelectableRow["cells"] => [
+type TextCells = readonly [string, ...string[]];
+
+/** The proposal in the direction that keeps its other topic. */
+const turnedAround = (merge: MergeProposal): MergeProposal => ({
+	...merge,
+	merged: merge.kept,
+	kept: merge.merged,
+	mergedCount: merge.keptCount,
+	keptCount: merge.mergedCount,
+});
+
+const mergeCells = (merge: MergeProposal): TextCells => [
 	merge.merged,
 	merge.kept,
 	merge.similarity.toFixed(2),
 	expertiseCopy.mergeCounts(merge.mergedCount, merge.keptCount),
 ];
 
-const batchCells = (batch: ReviewBatch): SelectableRow["cells"] => [
+const batchCells = (batch: ReviewBatch): TextCells => [
 	String(batch.assertions.length),
 	firstNames(batch.assertions.map((row) => row.personName)),
 	firstNames(batch.assertions.map((row) => row.topic)),
@@ -129,12 +140,17 @@ function ReviewCard({
 
 function Merges({
 	merges,
+	turned,
+	onTurn,
 	selection,
 	search,
 	onSearch,
 }: {
-	/** The proposals that match `search`. */
+	/** The proposals that match `search`, each in the direction that a confirm applies. */
 	merges: MergeProposal[];
+	/** The proposals whose direction a person turned around. */
+	turned: ReadonlySet<string>;
+	onTurn: (ids: readonly string[]) => void;
 	selection: RowSelection;
 	search: string;
 	onSearch: (search: string) => void;
@@ -146,7 +162,13 @@ function Merges({
 	const count = selection.selected.length;
 	const decide = (decision: MergeDecision) =>
 		decisions.mutate(
-			selection.selected.map((id) => ({ id, decision })),
+			merges
+				.filter((merge) => selection.has(merge.id))
+				.map(({ id, kept }) =>
+					decision === "confirm" && turned.has(id)
+						? { id, decision, kept }
+						: { id, decision },
+				),
 			{
 				onSuccess: (outcomes) =>
 					selection.drop(
@@ -187,10 +209,27 @@ function Merges({
 			columns={mergeColumns}
 			rows={merges.map((merge) => {
 				const error = errors.get(merge.id) ?? null;
+				const [topic, into, ...rest] = mergeCells(merge);
 				return {
 					id: merge.id,
 					label: merge.merged,
-					cells: mergeCells(merge),
+					cells: [
+						topic,
+						<span key="into" className={clsx(styles.into)}>
+							<Button
+								icon="swap"
+								name={expertiseCopy.keepOther}
+								tooltip={expertiseCopy.keepInstead(merge.merged)}
+								tone="quiet"
+								pressed={turned.has(merge.id)}
+								disabled={decisions.isPending}
+								onMouseDown={pressWithoutFocus}
+								onClick={() => onTurn([merge.id])}
+							/>
+							{into}
+						</span>,
+						...rest,
+					],
 					note:
 						error === null ? null : (
 							<p className={clsx(styles.warn)}>{error}</p>
@@ -214,6 +253,15 @@ function Merges({
 						label={expertiseCopy.reject(count)}
 						disabled={decisions.isPending}
 						onClick={() => decide("reject")}
+					/>
+					<Button
+						id="expertise-swap-merges"
+						icon="swap"
+						label={expertiseCopy.swap(count)}
+						tooltip={expertiseCopy.swapTip}
+						disabled={decisions.isPending}
+						onMouseDown={pressWithoutFocus}
+						onClick={() => onTurn(selection.selected)}
 					/>
 				</>
 			}
@@ -340,11 +388,16 @@ function Batches({
 export function ReviewView({ page }: { page: ExpertisePage }) {
 	const [search, setSearch] = useState("");
 	const wanted = search.trim().toLowerCase();
-	const shownMerges = page.merges.filter((merge) =>
-		[merge.merged, merge.kept].some((topic) =>
-			topic.toLowerCase().includes(wanted),
-		),
-	);
+	const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
+	const turn = (ids: readonly string[]) =>
+		setTurned((current) => current.symmetricDifference(new Set(ids)));
+	const shownMerges = page.merges
+		.filter((merge) =>
+			[merge.merged, merge.kept].some((topic) =>
+				topic.toLowerCase().includes(wanted),
+			),
+		)
+		.map((merge) => (turned.has(merge.id) ? turnedAround(merge) : merge));
 	const merges = useRowSelection(shownMerges.map((merge) => merge.id));
 	const batches = useRowSelection(page.batches.map((batch) => batch.batch));
 	const selecting = merges.selected.length + batches.selected.length > 0;
@@ -392,6 +445,8 @@ export function ReviewView({ page }: { page: ExpertisePage }) {
 		<div className={clsx(styles.stack)}>
 			<Merges
 				merges={shownMerges}
+				turned={turned}
+				onTurn={turn}
 				selection={merges}
 				search={search}
 				onSearch={setSearch}

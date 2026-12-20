@@ -41,7 +41,7 @@ export type SelectableRow = {
 	/** The accessible name of the checkbox. */
 	label: string;
 	/** One cell for each column. */
-	cells: readonly [string, ...string[]];
+	cells: readonly [ReactNode, ...ReactNode[]];
 	/** Sits under the first cell. */
 	note?: ReactNode;
 	/** What the row shows under it once a person opens it. */

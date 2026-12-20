@@ -180,3 +180,54 @@ test("a merge decision with no answer in time says that it may still apply, read
 		await app.stop();
 	}
 });
+
+test("a confirm that keeps the other topic names it to the daemon, and a reject takes no kept topic", async () => {
+	const app = await serveExpertise({
+		...hub,
+		"/expertise/graph": graph,
+		"/expertise/merges/m1": { merge: {}, moved: 0 },
+	});
+	try {
+		await pageWhere(app.base, served);
+		const rejected = await postJson(app.base, "/api/expertise/merges", {
+			decisions: [{ id: "m1", decision: "reject", kept: "infra" }],
+		});
+		expect(rejected.status).toBe(400);
+		const confirmed = await postJson(app.base, "/api/expertise/merges", {
+			decisions: [{ id: "m1", decision: "confirm", kept: "infra" }],
+		});
+		expect(await confirmed.json()).toEqual({
+			merges: [{ id: "m1", error: null }],
+		});
+		expect(app.posts()).toEqual([
+			{
+				path: "/expertise/merges/m1",
+				body: { decision: "confirm", decider: "lev", kept: "infra" },
+			},
+		]);
+	} finally {
+		await app.stop();
+	}
+});
+
+test("a daemon that does not know the kept topic gives a reason that says to update it", async () => {
+	const app = await serveExpertise({
+		...hub,
+		"/expertise/graph": graph,
+		"/expertise/merges/m1": Response.json(
+			{ error: "Object contains unknown field `kept`" },
+			{ status: 400 },
+		),
+	});
+	try {
+		await pageWhere(app.base, served);
+		const response = await postJson(app.base, "/api/expertise/merges", {
+			decisions: [{ id: "m1", decision: "confirm", kept: "infra" }],
+		});
+		expect(await response.json()).toEqual({
+			merges: [{ id: "m1", error: expect.stringContaining("Update workcell") }],
+		});
+	} finally {
+		await app.stop();
+	}
+});

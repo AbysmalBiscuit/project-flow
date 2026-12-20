@@ -103,10 +103,21 @@ export const batchesMoved = z.object({ batches: z.array(batchMove) });
 /** What Lev decides on a merge proposal. */
 export const mergeDecision = z.enum(["confirm", "reject"]);
 
-/** The body of `POST /api/expertise/merges`: each merge proposal with its decision. */
+const mergeId = z.string().min(1);
+
+/** The body of `POST /api/expertise/merges`: each merge proposal with its decision. A confirm with `kept` keeps that topic of the proposal, and one without it keeps the topic that the proposal keeps. */
 export const mergeDecisions = z.strictObject({
 	decisions: z
-		.array(z.strictObject({ id: z.string().min(1), decision: mergeDecision }))
+		.array(
+			z.discriminatedUnion("decision", [
+				z.strictObject({
+					id: mergeId,
+					decision: z.literal("confirm"),
+					kept: z.string().min(1).optional(),
+				}),
+				z.strictObject({ id: mergeId, decision: z.literal("reject") }),
+			]),
+		)
 		.min(1),
 });
 
@@ -119,6 +130,10 @@ export const mergesDecided = z.object({
 
 export type BatchVerdict = z.infer<typeof batchVerdict>;
 export type MergeDecision = z.infer<typeof mergeDecision>;
+export type MergeVerdict = {
+	decision: MergeDecision;
+	kept?: string | undefined;
+};
 
 export type ExpertPerson = {
 	id: string;

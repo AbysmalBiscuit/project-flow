@@ -67,6 +67,16 @@ export const expertiseCopy = {
 	searchMerges: "Search topic merges",
 	noMergeMatch: "No merge proposal matches the search.",
 	selectAllMergesTip: "Select every merge proposal that matches.",
+	mergedTip:
+		"A confirm removes this topic and moves its assertions to the topic in the Into column.",
+	keptTip:
+		"A confirm keeps this topic. The swap button keeps the other topic instead.",
+	keepOther: "Keep the other topic",
+	keepInstead: (topic: string): string => `Keep ${topic} instead`,
+	swap: (count: number): string => `Swap ${count}`,
+	swapTip: "Keep the other topic of each selected merge.",
+	cannotSwap:
+		"This factory cannot keep the other topic. Update workcell on the factory, or swap the topics back.",
 	mergeCounts: (merged: number, kept: number): string =>
 		`${merged} move, ${kept} stay`,
 	mergeCountsTip:

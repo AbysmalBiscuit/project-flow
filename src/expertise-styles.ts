@@ -44,6 +44,11 @@ export const styles = stylex.create({
 		flexDirection: "column",
 		gap: space.lg,
 	},
+	into: {
+		display: "flex",
+		gap: space.xs,
+		alignItems: "center",
+	},
 	tools: {
 		display: "flex",
 		gap: space.sm,

@@ -21,7 +21,7 @@ import type {
 	BatchMove,
 	BatchVerdicts,
 	ExpertiseWriteResult,
-	MergeDecision,
+	MergeVerdict,
 } from "./expertise-page.ts";
 import type { FactoryEntry, FactoryFloor } from "./factories.ts";
 import type { GraphRead } from "./factory-expertise.ts";
@@ -322,7 +322,7 @@ export type FactoryReader = {
 	decideMerge: (
 		url: string,
 		mergeId: string,
-		decision: MergeDecision,
+		verdict: MergeVerdict,
 	) => Promise<ExpertiseWriteResult<true>>;
 	/** `POST /expertise/corrections` of the factory at `url`: the id of the pinned assertion. */
 	correctExpertise: (

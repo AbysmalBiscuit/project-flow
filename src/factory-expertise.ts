@@ -5,8 +5,9 @@ import {
 	type ExpertiseGraph,
 	expertiseGraph,
 	type ExpertiseWriteResult,
-	type MergeDecision,
+	type MergeVerdict,
 } from "./expertise-page.ts";
+import { expertiseCopy } from "./expertise-terms.ts";
 import { reader, TimedOut, Unreachable } from "./factory-http.ts";
 import { levSender, reasonOf } from "./factory-run-actions.ts";
 import type { Fetch } from "./fetch.ts";
@@ -128,13 +129,24 @@ export function factoryExpertiseReader(deps: {
 				(body) => batchesMoved.safeParse(body).data?.batches,
 			),
 		/** `POST /expertise/merges/{id}` of the factory at `url`, as Lev. */
-		decideMerge: (url: string, mergeId: string, decision: MergeDecision) =>
-			write(
+		decideMerge: async (
+			url: string,
+			mergeId: string,
+			verdict: MergeVerdict,
+		): Promise<ExpertiseWriteResult<true>> => {
+			const result = await write(
 				url,
 				`/expertise/merges/${encodeURIComponent(mergeId)}`,
-				{ decision, decider: levSender },
+				{ ...verdict, decider: levSender },
 				accepted,
-			),
+			);
+			const keptUnknown =
+				result !== null &&
+				typeof result === "object" &&
+				"refused" in result &&
+				result.refused.includes("unknown field `kept`");
+			return keptUnknown ? { refused: expertiseCopy.cannotSwap } : result;
+		},
 		/** `POST /expertise/corrections` of the factory at `url`: the id of the pinned assertion. */
 		correctExpertise: (
 			url: string,

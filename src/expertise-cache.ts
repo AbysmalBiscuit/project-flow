@@ -188,13 +188,13 @@ export function expertiseCache(deps: {
 			const outcomes: MergeOutcome[] = [];
 			let confirmed = false;
 			let silent = false;
-			for (const { id, decision } of decisions) {
+			for (const { id, ...verdict } of decisions) {
 				if (silent) {
 					outcomes.push({ id, result: "not sent" });
 					continue;
 				}
 				const result = await write(
-					(url) => deps.factories.decideMerge(url, id, decision),
+					(url) => deps.factories.decideMerge(url, id, verdict),
 					(graph) => mergeDecided(graph, id),
 				);
 				if (result === "no graph" || result === "not served") {
@@ -206,7 +206,7 @@ export function expertiseCache(deps: {
 				} else if ("refused" in result) {
 					outcomes.push({ id, result });
 				} else {
-					confirmed ||= decision === "confirm";
+					confirmed ||= verdict.decision === "confirm";
 					outcomes.push({ id, result: "decided" });
 				}
 			}
