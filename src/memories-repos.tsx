@@ -5,6 +5,7 @@ import { useDeferredValue, useRef, useState } from "react";
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { Dropdown, type DropdownChoice } from "./dropdown.tsx";
+import { useHint } from "./hint.tsx";
 import { Card, MemoryList, type Picked, Source } from "./memories-cards.tsx";
 import { MergeDialog } from "./memories-merge-dialog.tsx";
 import { SuggestedMerges } from "./memories-merges.tsx";
@@ -260,6 +261,36 @@ function MemorySelectionBar({
 	);
 }
 
+function StateTab({
+	item,
+	count,
+	on,
+	onPick,
+}: {
+	item: MemoryTab;
+	count: number | null;
+	on: boolean;
+	onPick: () => void;
+}) {
+	const hint = useHint(memoriesCopy.tabTips[item]);
+	const name = memoriesCopy.tabs[item];
+	return (
+		<>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={on}
+				className={clsx(repoStyles.tab, on && repoStyles.tabOn)}
+				onClick={onPick}
+				{...hint.trigger}
+			>
+				{count === null ? name : `${name} ${count}`}
+			</button>
+			{hint.bubble}
+		</>
+	);
+}
+
 export function RepoMemories({
 	repo,
 	tab,
@@ -355,26 +386,15 @@ export function RepoMemories({
 			) : (
 				<>
 					<div className={clsx(repoStyles.tabs)} role="tablist">
-						{memoryTabs.map((item) => {
-							const count = countOf(item);
-							return (
-								<button
-									key={item}
-									type="button"
-									role="tab"
-									aria-selected={item === tab}
-									className={clsx(
-										repoStyles.tab,
-										item === tab && repoStyles.tabOn,
-									)}
-									onClick={() => onTab(item)}
-								>
-									{count === null
-										? memoriesCopy.tabs[item]
-										: `${memoriesCopy.tabs[item]} ${count}`}
-								</button>
-							);
-						})}
+						{memoryTabs.map((item) => (
+							<StateTab
+								key={item}
+								item={item}
+								count={countOf(item)}
+								on={item === tab}
+								onPick={() => onTab(item)}
+							/>
+						))}
 					</div>
 					{showMerges ? null : (
 						<div className={clsx(repoStyles.toolbar)}>

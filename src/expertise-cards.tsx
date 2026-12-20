@@ -10,6 +10,7 @@ import {
 } from "./expertise-page.ts";
 import { styles } from "./expertise-styles.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
+import { Hint } from "./hint.tsx";
 import { Card, Pill } from "./memories-cards.tsx";
 import { useCorrection, useWithdrawal } from "./queries-expertise.ts";
 import { type ExpertiseSubject, pageQuery } from "./queries-page.ts";
@@ -368,7 +369,11 @@ export function PersonCard({
 				</>
 			}
 		>
-			<p className={clsx(styles.soft)}>{expertiseCopy.score(person.score)}</p>
+			<p className={clsx(styles.soft)}>
+				<Hint tip={expertiseCopy.scoreTip}>
+					{expertiseCopy.score(person.score)}
+				</Hint>
+			</p>
 			<AssertionList
 				page={page}
 				subject={{ kind: "person", id: personId }}
@@ -377,7 +382,9 @@ export function PersonCard({
 			{page.author === null ? null : (
 				<CorrectionForm page={page} personId={personId} />
 			)}
-			<h3 className={clsx(styles.kicker)}>{expertiseCopy.worksWith}</h3>
+			<h3 className={clsx(styles.kicker)}>
+				<Hint tip={expertiseCopy.worksWithTip}>{expertiseCopy.worksWith}</Hint>
+			</h3>
 			{partners.length === 0 ? (
 				<p className={clsx(styles.note)}>{expertiseCopy.noLinks}</p>
 			) : (
@@ -438,7 +445,11 @@ export function TopicCard({
 			{topic.description === null ? null : (
 				<p className={clsx(styles.text)}>{topic.description}</p>
 			)}
-			<p className={clsx(styles.soft)}>{expertiseCopy.score(topic.score)}</p>
+			<p className={clsx(styles.soft)}>
+				<Hint tip={expertiseCopy.scoreTip}>
+					{expertiseCopy.score(topic.score)}
+				</Hint>
+			</p>
 			<AssertionList
 				page={page}
 				subject={{ kind: "topic", id: topic.name }}

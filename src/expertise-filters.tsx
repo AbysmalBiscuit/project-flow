@@ -12,6 +12,7 @@ import {
 } from "./expertise-filter.ts";
 import type { ExpertisePage } from "./expertise-page.ts";
 import { expertiseCopy } from "./expertise-terms.ts";
+import { useHint } from "./hint.tsx";
 import { FilterMenu } from "./project-filters.tsx";
 import { Select } from "./select.tsx";
 import { TextInput } from "./text-input.tsx";
@@ -47,6 +48,7 @@ export function ExpertiseFilterMenu({
 	const [linksDraft, setLinksDraft] = useState<string | null>(null);
 	const [topicDraft, setTopicDraft] = useState<string | null>(null);
 	const [scoreDraft, setScoreDraft] = useState<string | null>(null);
+	const minScoreHint = useHint(expertiseCopy.minScoreTip);
 	const teams = teamsOf(page);
 	return (
 		<FilterMenu
@@ -173,6 +175,7 @@ export function ExpertiseFilterMenu({
 							max={100}
 							width={board.age}
 							aria-label={expertiseCopy.minScore}
+							{...minScoreHint.trigger}
 							value={scoreDraft ?? String(filter.minScore)}
 							onChange={(event) => {
 								const raw = event.target.value;
@@ -191,6 +194,7 @@ export function ExpertiseFilterMenu({
 							}}
 						/>
 					</label>
+					{minScoreHint.bubble}
 					{view === "people" ? (
 						<>
 							<label className={clsx(board.menuRow)} htmlFor="expertise-links">

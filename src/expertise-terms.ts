@@ -70,6 +70,12 @@ export const expertiseCopy = {
 		"A live assertion is a statement, with evidence, that links a person to a topic. Assertions in review do not count. The first number is for the topic on the left: a confirm moves them. The second number is for the topic in the Into column: they stay there.",
 	similarityTip:
 		"How close the two topics are in meaning: the cosine similarity of their text embeddings, calculated when the merge was proposed. 1.00 is the closest.",
+	scoreTip:
+		"The sum of the scores of the live assertions. A pinned assertion scores 1. Each other assertion scores less as its evidence gets older.",
+	worksWithTip:
+		"The number is the sum of the interactions of the two people. Each interaction counts less as it gets older.",
+	minScoreTip:
+		"Hides the people and the topics whose score is below this percentage of the highest score.",
 	confirm: (count: number): string => `Confirm ${count}`,
 	reject: (count: number): string => `Reject ${count}`,
 	writeFailed: "The factory did not take the decision.",

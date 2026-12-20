@@ -81,6 +81,18 @@ export const memoriesCopy = {
 		superseded: "Superseded",
 		merges: "Suggested merges",
 	},
+	tabTips: {
+		all: undefined,
+		conflicting:
+			"Verified memories that a newer memory replaces, while the newer memory is not verified yet.",
+		unverified: "Memories that no evidence supports yet.",
+		verified:
+			"Memories that evidence supports. A vote for a memory is evidence.",
+		suppressed:
+			"Memories that a person took out of search. Only a person restores them.",
+		superseded: "Memories that a newer memory replaced.",
+		merges: undefined,
+	},
 	repos: "Repos",
 	filterRepos: "Filter repos",
 	hasConflicts: "Has conflicts",

@@ -32,6 +32,7 @@ import {
 	share,
 	teamTones,
 } from "./expertise-view-common.tsx";
+import { Hint } from "./hint.tsx";
 import { clsx } from "./ui.ts";
 
 /** The strongest `perPerson` links of each person, among the links of shown people. */
@@ -90,12 +91,12 @@ function PeopleLegend({ teams }: { teams: { name: string; tone: number }[] }) {
 			<p className={clsx(board.legendNote, board.legendEdge)}>
 				<LegendSample shape="person" />
 				<LegendSample shape="personLarge" />
-				{legend.score}
+				<Hint tip={expertiseCopy.scoreTip}>{legend.score}</Hint>
 			</p>
 			<p className={clsx(board.legendNote, board.legendEdge)}>
 				<LegendSample shape="line" />
 				<LegendSample shape="lineThick" />
-				{legend.interact}
+				<Hint tip={expertiseCopy.worksWithTip}>{legend.interact}</Hint>
 			</p>
 		</>
 	);
