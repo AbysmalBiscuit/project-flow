@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type MouseEvent, type ReactNode, useState } from "react";
 
 import { Button } from "./button.tsx";
 import { Hint } from "./hint.tsx";
@@ -20,7 +20,6 @@ import { clsx } from "./ui.ts";
 
 const styles = stylex.create({
 	row: {
-		position: "relative",
 		backgroundColor: {
 			default: null,
 			":hover": colours.rowHover,
@@ -29,34 +28,11 @@ const styles = stylex.create({
 	rowOn: {
 		backgroundColor: colours.rowHover,
 	},
-	// The button of a row covers the whole row, so these sit above it.
-	above: {
-		position: "relative",
-		zIndex: 1,
-	},
 	narrow: {
 		width: measure.control,
 	},
 	middle: {
 		verticalAlign: "middle",
-	},
-	pick: {
-		padding: 0,
-		borderWidth: 0,
-		backgroundColor: "transparent",
-		color: colours.ink,
-		font: "inherit",
-		textAlign: "left",
-		cursor: "pointer",
-		outline: {
-			default: "none",
-			":focus-visible": `${measure.focus} solid ${colours.focus}`,
-		},
-		"::after": {
-			content: "''",
-			position: "absolute",
-			inset: 0,
-		},
 	},
 });
 
@@ -64,7 +40,7 @@ export type SelectableRow = {
 	id: string;
 	/** The accessible name of the checkbox. */
 	label: string;
-	/** One cell for each column. The first one is the content of the button that covers the row. */
+	/** One cell for each column. */
 	cells: readonly [string, ...string[]];
 	/** Sits under the first cell. */
 	note?: ReactNode;
@@ -103,40 +79,46 @@ function Row({
 }) {
 	const on = selection.has(row.id);
 	const [first, ...rest] = row.cells;
+	function handleClick(event: MouseEvent<HTMLTableRowElement>) {
+		const mode = selectModeOf(event);
+		const onControl =
+			event.target instanceof Element &&
+			event.target.closest("button, input, a") !== null;
+		const onText = mode === null && getSelection()?.type === "Range";
+		if (!onControl && !onText) {
+			selection.pick(row.id, mode);
+		}
+	}
 	return (
-		<tr aria-selected={on} className={clsx(styles.row, on && styles.rowOn)}>
+		<tr
+			aria-selected={on}
+			className={clsx(styles.row, on && styles.rowOn)}
+			onMouseDown={(event) => {
+				// The browser extends the text selection on a Shift press.
+				if (selectModeOf(event) !== null) pressWithoutFocus(event);
+			}}
+			onClick={handleClick}
+		>
 			<td className={clsx(tableStyles.cell, styles.middle)}>
-				<span className={clsx(styles.above)}>
-					<SelectBox
-						label={row.label}
-						checked={on}
-						onSelect={(mode) => selection.pick(row.id, mode)}
-					/>
-				</span>
+				<SelectBox
+					label={row.label}
+					checked={on}
+					onSelect={(mode) => selection.pick(row.id, mode)}
+				/>
 			</td>
 			{opened === null ? null : (
 				<td className={clsx(tableStyles.cell, styles.middle)}>
-					<span className={clsx(styles.above)}>
-						<Button
-							icon={opened ? "chevron-down" : "chevron-right"}
-							name={opened ? selectionCopy.close : selectionCopy.open}
-							tone="quiet"
-							aria-expanded={opened}
-							onClick={onOpen}
-						/>
-					</span>
+					<Button
+						icon={opened ? "chevron-down" : "chevron-right"}
+						name={opened ? selectionCopy.close : selectionCopy.open}
+						tone="quiet"
+						aria-expanded={opened}
+						onClick={onOpen}
+					/>
 				</td>
 			)}
 			<td className={clsx(tableStyles.cell, styles.middle)}>
-				<button
-					type="button"
-					aria-pressed={on}
-					className={clsx(styles.pick)}
-					onMouseDown={pressWithoutFocus}
-					onClick={(event) => selection.pick(row.id, selectModeOf(event))}
-				>
-					{first}
-				</button>
+				{first}
 				{row.note}
 			</td>
 			{rest.map((cell, index) => (

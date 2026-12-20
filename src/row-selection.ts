@@ -10,7 +10,7 @@ export function selectModeOf(
 	return event.ctrlKey || event.metaKey ? "toggle" : null;
 }
 
-/** Keeps a mouse press on a row from selecting text and from taking the focus, since the next key press would draw a focus ring on the row. */
+/** Keeps a mouse press from selecting text and from taking the focus, since the next key press would draw a focus ring on the row. */
 export function pressWithoutFocus(event: MouseEvent): void {
 	event.preventDefault();
 	// A text box that keeps the focus would also keep the Escape that clears the selection.
