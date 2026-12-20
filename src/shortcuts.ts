@@ -74,6 +74,11 @@ export const shortcuts = {
 		label: "Select the rows between the last pick and this one",
 		keys: ["Shift", "Click"],
 	},
+	copyReviewRows: {
+		group: "Expertise",
+		label: "Copy the selected rows as a Markdown table",
+		keys: ["Ctrl", "C"],
+	},
 	clearReviewSelection: {
 		group: "Expertise",
 		label: "Clear the review selection",
@@ -128,6 +133,11 @@ export const shortcuts = {
 		group: "Memories",
 		label: "Select the memories between the last pick and this one",
 		keys: ["Shift", "Click"],
+	},
+	copyMemories: {
+		group: "Memories",
+		label: "Copy the selected memories as a Markdown table",
+		keys: ["Ctrl", "C"],
 	},
 	clearMemorySelection: {
 		group: "Memories",

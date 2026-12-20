@@ -4,6 +4,7 @@ import { useDeferredValue, useRef, useState } from "react";
 
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
+import { markdownTable, useCopyRows } from "./copy-rows.ts";
 import { Dropdown, type DropdownChoice } from "./dropdown.tsx";
 import { useHint } from "./hint.tsx";
 import { Card, MemoryList, type Picked, Source } from "./memories-cards.tsx";
@@ -226,6 +227,20 @@ function MemorySelectionBar({
 }) {
 	const merge = useMemoryMerge(repo);
 	const bulk = useMemoryBulk(repo);
+	const copied = useCopyRows(
+		() =>
+			markdownTable(
+				memoriesCopy.copyColumns,
+				rows.map((row) => [
+					row.id,
+					row.kind,
+					row.state,
+					memoriesCopy.votes(row.votesFor, row.votesAgainst),
+					row.text,
+				]),
+			),
+		rows.length > 0,
+	);
 	const holds = (ids: readonly string[] | undefined) =>
 		rows.some((row) => ids?.includes(row.id) === true);
 	return (
@@ -257,6 +272,7 @@ function MemorySelectionBar({
 					{memoriesCopy.bulkFailed(bulk.data.failed.length, bulk.data.total)}
 				</p>
 			) : null}
+			{copied}
 		</>
 	);
 }

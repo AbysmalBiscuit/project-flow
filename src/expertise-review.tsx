@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
+import { markdownTable, useCopyRows } from "./copy-rows.ts";
 import type {
 	BatchVerdict,
 	ExpertisePage,
@@ -48,6 +49,20 @@ const assertionColumns: readonly Column[] = [
 
 /** The names that a batch row shows before it counts the rest. */
 const namesShown = 3;
+
+const mergeCells = (merge: MergeProposal): SelectableRow["cells"] => [
+	merge.merged,
+	merge.kept,
+	merge.similarity.toFixed(2),
+	expertiseCopy.mergeCounts(merge.mergedCount, merge.keptCount),
+];
+
+const batchCells = (batch: ReviewBatch): SelectableRow["cells"] => [
+	String(batch.assertions.length),
+	firstNames(batch.assertions.map((row) => row.personName)),
+	firstNames(batch.assertions.map((row) => row.topic)),
+	runTime(batch.createdAt),
+];
 
 /** A table of what waits for a decision, and how the last decision went. */
 function ReviewCard({
@@ -129,12 +144,7 @@ function Merges({
 				return {
 					id: merge.id,
 					label: merge.merged,
-					cells: [
-						merge.merged,
-						merge.kept,
-						merge.similarity.toFixed(2),
-						expertiseCopy.mergeCounts(merge.mergedCount, merge.keptCount),
-					],
+					cells: mergeCells(merge),
 					note:
 						error === null ? null : (
 							<p className={clsx(styles.warn)}>{error}</p>
@@ -234,12 +244,7 @@ function Batches({
 				rows={batches.map((batch) => ({
 					id: batch.batch,
 					label: batch.batch,
-					cells: [
-						String(batch.assertions.length),
-						firstNames(batch.assertions.map((row) => row.personName)),
-						firstNames(batch.assertions.map((row) => row.topic)),
-						runTime(batch.createdAt),
-					],
+					cells: batchCells(batch),
 					detail: <BatchAssertions rows={batch.assertions} />,
 				}))}
 				selection={selection}
@@ -289,18 +294,46 @@ function Batches({
 export function ReviewView({ page }: { page: ExpertisePage }) {
 	const merges = useRowSelection(page.merges.map((merge) => merge.id));
 	const batches = useRowSelection(page.batches.map((batch) => batch.batch));
+	const selecting = merges.selected.length + batches.selected.length > 0;
 	useShortcut(
 		"clearReviewSelection",
 		() => {
 			merges.clear();
 			batches.clear();
 		},
-		merges.selected.length + batches.selected.length > 0,
+		selecting,
+	);
+	const copied = useCopyRows(
+		() =>
+			[
+				{
+					columns: mergeColumns,
+					rows: page.merges
+						.filter((merge) => merges.has(merge.id))
+						.map(mergeCells),
+				},
+				{
+					columns: batchColumns,
+					rows: page.batches
+						.filter((batch) => batches.has(batch.batch))
+						.map(batchCells),
+				},
+			]
+				.filter(({ rows }) => rows.length > 0)
+				.map(({ columns, rows }) =>
+					markdownTable(
+						columns.map((column) => column.name),
+						rows,
+					),
+				)
+				.join("\n\n"),
+		selecting,
 	);
 	return (
 		<div className={clsx(styles.stack)}>
 			<Merges merges={page.merges} selection={merges} />
 			<Batches batches={page.batches} selection={batches} />
+			{copied}
 		</div>
 	);
 }

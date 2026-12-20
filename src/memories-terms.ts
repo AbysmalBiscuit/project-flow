@@ -93,6 +93,8 @@ export const memoriesCopy = {
 		superseded: "Memories that a newer memory replaced.",
 		merges: undefined,
 	},
+	/** The heads of the table that a copy of the selected memories gives. */
+	copyColumns: ["Id", "Kind", "State", "Votes", "Memory"],
 	repos: "Repos",
 	filterRepos: "Filter repos",
 	hasConflicts: "Has conflicts",
