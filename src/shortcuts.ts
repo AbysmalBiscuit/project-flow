@@ -199,7 +199,7 @@ export function matchesShortcut(event: KeyboardEvent, id: ShortcutId): boolean {
 	);
 }
 
-/** Runs `run` on the window key press of a shortcut while `enabled`. Skips text boxes unless the shortcut allows them. */
+/** Runs `run` on the window key press of a shortcut while `enabled`. Skips text boxes unless the shortcut allows them. An open modal dialog stops every shortcut, so the page behind it stays as it is. */
 export function useShortcut(
 	id: ShortcutId,
 	run: () => void,
@@ -215,6 +215,7 @@ export function useShortcut(
 			if (event.defaultPrevented) return;
 			if (!shortcut.inTextBox && isTextBox(event.target)) return;
 			if (event.code === "Escape" && menuOwnsEscape()) return;
+			if (document.querySelector("dialog:modal") !== null) return;
 			event.preventDefault();
 			runRef.current();
 		};
